@@ -1,0 +1,14 @@
+[project]
+name = "browser-session"
+version = "0.1.0"
+description = "Playwright-based browser session manager with MongoDB persistence"
+requires-python = ">=3.11"
+
+dependencies = [
+    "playwright>=1.44.0",
+    "playwright-stealth>=1.0.6",
+    "motor>=3.4.0",
+    "pymongo>=4.7.0",
+    "python-dotenv>=1.0.1",
+    "openai>=1.0.0"
+]
