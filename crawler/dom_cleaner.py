@@ -254,18 +254,18 @@ _EXTRACTION_JS = """
 
     // Layer 3a: framework-rendered clickable divs/spans/p/li
     // Leaf-node rule: skip any element that has non-SVG children.
-    // This eliminates sidebar wrapper containers (long innerText = all children
-    // concatenated) while keeping the actual leaf items inside them.
-    // Also include leaf nodes whose PARENT has cursor:pointer — this catches
-    // <p>Agents</p> inside a clickable <div> even if <p> itself has no pointer.
-    //
-    // IMPORTANT: skip any leaf that is a descendant of a <tr>.
-    // When a <tr> is clickable, the row is the unit — collecting its <td>/<span>
-    // children separately causes every cell to navigate independently, producing
-    // duplicate navigations to the same route with different data IDs.
+    // Skip elements inside <tr> — the row is the clickable unit (Layer 3b).
+    // Skip elements inside <button> or <a> — those are already collected
+    // by Layer 1 as native interactive elements. Collecting their inner
+    // <p>/<span> children separately causes duplicate labels and wrong
+    // selectors being stored in click_paths.
     root.querySelectorAll('div, span, p, li, h1, h2, h3, h4').forEach(el => {
-        // Skip cells/leaves inside a table row — <tr> is already collected
+        // Skip cells/leaves inside a table row
         if (el.closest('tr')) return;
+
+        // Skip text nodes inside native interactive elements (button, a)
+        // These are already captured as the parent element in Layer 1.
+        if (el.closest('button, a')) return;
 
         // Leaf-node guard: skip containers with non-SVG child elements
         if (el.querySelector(':scope > *:not(svg)')) return;
@@ -401,25 +401,20 @@ _EXTRACTION_JS = """
         const title = (el.title || '').trim();
         if (title) return title.slice(0, labelMax);
 
-        // 3. First direct child that carries a meaningful short label.
-        //    Looks for the first <p>, <span>, or heading with text under 60 chars.
-        //    This prevents "TitleDescription text that goes on and on..." being
-        //    used as a label when the title alone is what we want.
-        const firstLabelChild = [...el.children].find(child => {
-            const tag = child.tagName.toLowerCase();
-            if (!['p', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tag))
-                return false;
-            const clone = child.cloneNode(true);
+        // 3. First short text label anywhere in the element's subtree.
+        //    Uses querySelector to find the first <p>, <span>, or heading
+        //    whose text is ≤40 chars — that's the title, not a description.
+        //    Works regardless of wrapper depth:
+        //      button → div.chakra-stack → div.wrapper → p  (2 levels deep)
+        //      button → span (1 level deep)
+        //    Skips elements whose text is too long (descriptions, body copy).
+        const TEXT_TAGS = 'p, span, h1, h2, h3, h4, h5, h6';
+        const labelEl = el.querySelector(TEXT_TAGS);
+        if (labelEl) {
+            const clone = labelEl.cloneNode(true);
             clone.querySelectorAll('svg').forEach(s => s.remove());
             const t = (clone.innerText || '').replace(/\\s+/g, ' ').trim();
-            // Only use as label if it's short enough to be a title, not a description
-            return t.length > 0 && t.length <= 40;
-        });
-        if (firstLabelChild) {
-            const clone = firstLabelChild.cloneNode(true);
-            clone.querySelectorAll('svg').forEach(s => s.remove());
-            const t = (clone.innerText || '').replace(/\\s+/g, ' ').trim();
-            if (t) return t.slice(0, labelMax);
+            if (t.length > 0 && t.length <= 40) return t.slice(0, labelMax);
         }
 
         // 4. Full innerText — SVG children stripped

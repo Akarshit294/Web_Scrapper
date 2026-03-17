@@ -156,7 +156,7 @@ def _heuristic_fallback(content: PageContent) -> str:
     return result
 
 
-def _log_usage(url: str, usage) -> float:
+def _log_usage(url: str, usage, collector=None) -> float:
     """
     Log per-call token usage and running session totals.
     Returns the cost for this call in USD.
@@ -164,11 +164,9 @@ def _log_usage(url: str, usage) -> float:
     global _session_input_tokens, _session_cached_input_tokens
     global _session_output_tokens, _session_total_cost, _session_call_count
 
-    # OpenAI usage object fields
     input_tokens  = getattr(usage, "prompt_tokens", 0) or 0
     output_tokens = getattr(usage, "completion_tokens", 0) or 0
 
-    # Cached input tokens live in usage.prompt_tokens_details.cached_tokens
     cached_tokens = 0
     details = getattr(usage, "prompt_tokens_details", None)
     if details:
@@ -182,7 +180,6 @@ def _log_usage(url: str, usage) -> float:
         + output_tokens  * _PRICE_OUTPUT
     )
 
-    # Update session totals
     _session_input_tokens        += input_tokens
     _session_cached_input_tokens += cached_tokens
     _session_output_tokens       += output_tokens
@@ -200,10 +197,21 @@ def _log_usage(url: str, usage) -> float:
         _session_input_tokens, _session_output_tokens,
     )
 
+    # Feed into per-page collector if provided
+    if collector is not None:
+        collector.record(
+            module        = "llm_analyzer",
+            purpose       = "page_summary",
+            input_tokens  = input_tokens,
+            cached_tokens = cached_tokens,
+            output_tokens = output_tokens,
+            cost_usd      = call_cost,
+        )
+
     return call_cost
 
 
-async def _call_llm(prompt: str, url: str = "") -> tuple[str, float]:
+async def _call_llm(prompt: str, url: str = "", collector=None) -> tuple[str, float]:
     """
     Single LLM call with one retry on 429.
     Returns (response_text, call_cost_usd).
@@ -223,7 +231,7 @@ async def _call_llm(prompt: str, url: str = "") -> tuple[str, float]:
                 temperature   = 0.2,
             )
             text = response.choices[0].message.content or ""
-            cost = _log_usage(url, response.usage)
+            cost = _log_usage(url, response.usage, collector=collector)
             return text, cost
 
         except Exception as exc:
@@ -239,20 +247,22 @@ async def _call_llm(prompt: str, url: str = "") -> tuple[str, float]:
                     prompt[:60], RETRY_DELAY_SECONDS,
                 )
                 await asyncio.sleep(RETRY_DELAY_SECONDS)
-                continue   # second attempt
+                continue
 
-            raise   # non-retriable or second attempt failed
+            raise
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-async def analyze(content: PageContent) -> str:
+async def analyze(content: PageContent, collector=None) -> str:
     """
     Produce a one-liner description of the given page.
 
     Parameters
     ----------
-    content : PageContent from content_extractor.extract()
+    content   : PageContent from content_extractor.extract()
+    collector : Optional TokenCollector. Records this call's token usage
+                for per-page cost tracking in MongoDB.
 
     Returns
     -------
@@ -264,7 +274,7 @@ async def analyze(content: PageContent) -> str:
     prompt = _build_user_prompt(content)
 
     try:
-        raw, _cost = await _call_llm(prompt, url=content.url)
+        raw, _cost = await _call_llm(prompt, url=content.url, collector=collector)
         result = raw.strip()
 
         if not result:
@@ -275,7 +285,6 @@ async def analyze(content: PageContent) -> str:
 
         logger.info("[LLM_ANALYZER] ✅ %s → %s", content.url, result)
 
-        # Configurable inter-call delay to avoid rate limits during bulk crawl
         if INTER_CALL_DELAY_SECONDS > 0:
             await asyncio.sleep(INTER_CALL_DELAY_SECONDS)
 

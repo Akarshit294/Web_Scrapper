@@ -29,8 +29,11 @@ from database import (
     append_page_to_site_map,
     mark_pages_missing,
     get_first_seen,
+    append_token_usage,
 )
 from crawler import nav_extractor, content_extractor, llm_analyzer
+from crawler import dom_cleaner
+from crawler.token_collector import TokenCollector
 from crawler.url_normalizer import normalize
 from crawler.models import QueueItem, ClickStep
 
@@ -212,9 +215,13 @@ async def _navigate_to(
     Replay the click_path to reach the target page.
     Falls back to page.goto() when click_path is empty.
     Returns True if navigation succeeded, False otherwise.
+
+    Overlay-aware: after each click step, detects whether an overlay opened
+    (e.g. a modal that must be clicked through to reach the target page).
+    Waits for overlay content to render before proceeding to next step.
     """
 
-    # No click_path — direct goto (accidental nav items, root page)
+    # No click_path — direct goto
     if not item.click_path:
         if item.url:
             try:
@@ -253,33 +260,163 @@ async def _navigate_to(
                 )
                 return False
 
-        # 2. Find element and click
+        # 2. Snapshot before click — to detect overlay opening
+        try:
+            pre_snap = await page.evaluate("""
+                () => {
+                    let overlays = 0;
+                    document.querySelectorAll(
+                        '[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
+                    ).forEach(el => {
+                        const s = window.getComputedStyle(el);
+                        if (s.display !== 'none' && s.visibility !== 'hidden') overlays++;
+                    });
+                    return { overlays };
+                }
+            """)
+            overlay_count_before = pre_snap.get("overlays", 0)
+        except Exception:
+            overlay_count_before = 0
+
+        # 3. Find element and click
         url_before = page.url
         try:
             locator = page.locator(step.selector).first
-            if not await locator.is_visible():
-                logger.warning(
-                    "[CRAWL_ENGINE] Element not visible: %s", step.label
+            
+            # DEBUG: Check if element exists at all
+            element_count = await page.locator(step.selector).count()
+            logger.debug(
+                "[CRAWL_ENGINE] DEBUG: selector='%s' label='%s' found %d element(s)",
+                step.selector, step.label, element_count
+            )
+            
+            # DEBUG: Check page state
+            page_state = await page.evaluate("""
+                () => {
+                    let overlays = 0;
+                    document.querySelectorAll('[role="dialog"], [aria-modal="true"]').forEach(el => {
+                        const s = window.getComputedStyle(el);
+                        if (s.display !== 'none' && s.visibility !== 'hidden') overlays++;
+                    });
+                    return {
+                        url: location.href,
+                        overlays: overlays,
+                        bodyText: document.body?.innerText?.substring(0, 200) || ''
+                    };
+                }
+            """)
+            logger.debug(
+                "[CRAWL_ENGINE] DEBUG: page_url='%s' overlays=%d body_preview='%s...'",
+                page_state.get('url'),
+                page_state.get('overlays', 0),
+                page_state.get('bodyText', '')[:50]
+            )
+            
+            # DEBUG: If element exists, check why it's not visible
+            if element_count > 0:
+                visibility_info = await page.locator(step.selector).first.evaluate("""
+                    el => {
+                        const rect = el.getBoundingClientRect();
+                        const style = window.getComputedStyle(el);
+                        return {
+                            display: style.display,
+                            visibility: style.visibility,
+                            opacity: style.opacity,
+                            width: rect.width,
+                            height: rect.height,
+                            top: rect.top,
+                            left: rect.left,
+                            hasOffsetParent: el.offsetParent !== null,
+                            innerHTML: el.innerHTML?.substring(0, 100) || ''
+                        };
+                    }
+                """)
+                logger.debug(
+                    "[CRAWL_ENGINE] DEBUG: element_state=%s",
+                    visibility_info
+                )
+            
+            # Now check visibility
+            if not await locator.is_visible(timeout=3_000):
+                logger.error(
+                    "[CRAWL_ENGINE] ❌ Element NOT VISIBLE after debug checks:\n"
+                    "  selector: %s\n"
+                    "  label: %s\n"
+                    "  found: %d elements\n"
+                    "  page_url: %s\n"
+                    "  overlays: %d",
+                    step.selector, step.label, element_count,
+                    page_state.get('url'), page_state.get('overlays', 0)
                 )
                 return False
+            
+            logger.debug("[CRAWL_ENGINE] ✅ Element is visible, clicking now")
             await locator.click()
         except Exception as exc:
-            logger.warning(
+            logger.error(
                 "[CRAWL_ENGINE] Click failed on %s: %s", step.label, exc
             )
             return False
 
-        # 3. Wait for stability
-        await _wait_for_stability(page, pending_requests, polling_urls)
+        # 4. Wait — overlay-aware
+        # If an overlay opened, wait for networkidle so its content loads
+        
+        # NEW: Give React portals time to mount before checking overlay count
+        # This ensures the modal has appeared in the DOM before we snapshot
+        try:
+            await page.wait_for_selector(
+                '[role="dialog"], [aria-modal="true"]',
+                state="visible",
+                timeout=2_000,  # Wait up to 2s for modal to appear
+            )
+            logger.debug(
+                "[CRAWL_ENGINE] Dialog detected after clicking '%s'", step.label
+            )
+        except Exception:
+            # No dialog appeared within 2s — might be a regular navigation
+            pass
 
-        # 4. Verify — URL unchanged on last step may be a JS view change
+        # NOW check overlay count
+        try:
+            post_snap = await page.evaluate("""
+                () => {
+                    let overlays = 0;
+                    document.querySelectorAll(
+                        '[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
+                    ).forEach(el => {
+                        const s = window.getComputedStyle(el);
+                        if (s.display !== 'none' && s.visibility !== 'hidden') overlays++;
+                    });
+                    return { overlays };
+                }
+            """)
+            overlay_count_after = post_snap.get("overlays", 0)
+        except Exception:
+            overlay_count_after = overlay_count_before
+
+        if overlay_count_after > overlay_count_before:
+            # Overlay opened — wait for its content to fully load
+            logger.debug(
+                "[CRAWL_ENGINE] Overlay opened during click_path step '%s' — "
+                "waiting for networkidle",
+                step.label,
+            )
+            try:
+                await page.wait_for_load_state("networkidle", timeout=10_000)
+                # NEW: Additional wait for React portals to fully mount
+                await page.wait_for_timeout(1_000)
+            except Exception:
+                await page.wait_for_timeout(1_500)
+        else:
+            await _wait_for_stability(page, pending_requests, polling_urls)
+
+        # 5. Verify — URL unchanged on last step may be a JS view change
         if page.url == url_before and step == item.click_path[-1]:
             logger.debug(
                 "[CRAWL_ENGINE] URL unchanged after click — accepting as view change"
             )
 
     return True
-
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
@@ -301,7 +438,8 @@ async def run_crawl(
     CrawlResult dataclass with counts and status.
     Never raises — exceptions are caught and returned as status="failed".
     """
-    start_time = time.time()
+    start_time      = time.time()
+    crawl_start_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     logger.info("[CRAWL_ENGINE] Crawl starting for site: %s", site_name)
 
     # ── 1. Load credentials ───────────────────────────────────────────────────
@@ -391,10 +529,17 @@ async def run_crawl(
             logger.info("[CRAWL_ENGINE] Session verified on %s", page.url)
 
             # ── 6. Initialise BFS ─────────────────────────────────────────────
-            visited:        set[str]       = set()
-            queue:          list[QueueItem] = []
-            pages_found:    list[dict]     = []
-            external_links: list[dict]     = []
+            visited:           set[str]       = set()
+            # Tracks canonicals already in the queue — prevents re-queuing
+            # the same route discovered from a different (worse) click_path.
+            # BFS is breadth-first: the first discovery always has the
+            # shortest/cleanest click_path. Subsequent discoveries from
+            # deeper pages (e.g. sidebar re-found from createagents via modal)
+            # would overwrite with a longer, modal-dependent path.
+            queued_canonicals: set[str]       = set()
+            queue:             list[QueueItem] = []
+            pages_found:       list[dict]     = []
+            external_links:    list[dict]     = []
 
             # Seed from current page — avoids redundant navigation when
             # browser is passed in already on authenticated landing page.
@@ -415,6 +560,7 @@ async def run_crawl(
                 element_label    = "root",
                 element_selector = "",
             ))
+            queued_canonicals.add(start_canonical)
 
             # ── 7. BFS loop ───────────────────────────────────────────────────
             while queue:
@@ -460,14 +606,21 @@ async def run_crawl(
 
                 visited.add(actual_canonical)
 
+                # ── Per-page token collector ──────────────────────────────────
+                # Created fresh for each page — accumulates all LLM call costs
+                # (classifier base page, classifier overlays, analyzer summary).
+                # Appended to token_usage array in MongoDB after page is written.
+                collector = TokenCollector()
+
                 # ── 7b. nav_extractor ─────────────────────────────────────────
-                nav_elements = []
+                extraction = None
                 try:
-                    nav_elements = await nav_extractor.extract(
+                    extraction = await nav_extractor.extract(
                         page           = page,
                         base_domain    = base_domain,
                         url_normalizer = normalize,
                         engine_queue   = queue,
+                        collector      = collector,
                     )
                 except Exception as exc:
                     logger.error(
@@ -475,24 +628,34 @@ async def run_crawl(
                         actual_canonical, exc,
                     )
 
+                nav_elements     = extraction.nav_elements     if extraction else []
+                content_triggers = extraction.content_triggers if extraction else []
+
                 for el in nav_elements:
                     if el.element_type == "nav_link":
                         el_canonical = el.canonical_route
-                        if el_canonical and el_canonical not in visited:
+                        if (el_canonical
+                                and el_canonical not in visited
+                                and el_canonical not in queued_canonicals):
+                            
+                            # NEW: Build full click_path including overlay triggers
+                            full_click_path = item.click_path + el.overlay_triggers + [ClickStep(
+                                label         = el.label,
+                                selector      = el.selector,
+                                nav_path_hint = el.nav_path_hint,
+                                source_url    = page.url,
+                            )]
+                            
                             queue.append(QueueItem(
                                 url              = el.href,
                                 canonical        = el_canonical,
                                 nav_path         = item.nav_path + [el.label],
-                                click_path       = item.click_path + [ClickStep(
-                                    label         = el.label,
-                                    selector      = el.selector,
-                                    nav_path_hint = el.nav_path_hint,
-                                    source_url    = page.url,
-                                )],
+                                click_path       = full_click_path,  # Use the full path
                                 source_url       = page.url,
                                 element_label    = el.label,
                                 element_selector = el.selector,
                             ))
+                            queued_canonicals.add(el_canonical)
 
                     elif el.element_type == "external_link":
                         external_links.append({
@@ -501,28 +664,81 @@ async def run_crawl(
                             "found_on": actual_canonical,
                         })
 
-                # ── 7c. content_extractor ─────────────────────────────────────
+                # ── 7c. dom_cleaner — collect all interactive element labels ──
+                # These are stored in full_content.interactive_elements so that
+                # every nav item, tab, accordion header, and button is documented
+                # even if clicking it produced no navigation or DOM change.
+                interactive_labels: list[str] = []
+                try:
+                    dom_elements = await dom_cleaner.extract_elements(page)
+                    interactive_labels = list(dict.fromkeys(
+                        el.label for el in dom_elements if el.label
+                    ))
+                except Exception as exc:
+                    logger.warning(
+                        "[CRAWL_ENGINE] dom_cleaner error on %s: %s",
+                        actual_canonical, exc,
+                    )
+
+                # ── 7d. content_extractor — initial extraction ────────────────
                 content = None
                 try:
-                    content = await content_extractor.extract(page)
+                    content = await content_extractor.extract(
+                        page,
+                        interactive_elements=interactive_labels,
+                    )
                 except Exception as exc:
                     logger.error(
                         "[CRAWL_ENGINE] content_extractor error on %s: %s",
                         actual_canonical, exc,
                     )
 
-                # ── 7d. llm_analyzer ──────────────────────────────────────────
+                # ── 7e. content_triggers — re-extract after each tab/accordion ─
+                # Each trigger changed visible content (CONTENT_CHANGED result).
+                # Click it, re-extract, merge into content. Zero extra LLM calls.
+                if content and content_triggers:
+                    for trigger in content_triggers:
+                        try:
+                            locator = page.locator(trigger.selector).first
+                            if not await locator.is_visible(timeout=1_000):
+                                continue
+                            await locator.click()
+                            try:
+                                await page.wait_for_load_state(
+                                    "networkidle", timeout=5_000
+                                )
+                            except Exception:
+                                await page.wait_for_timeout(400)
+
+                            new_content = await content_extractor.extract_after_trigger(page)
+                            content = content_extractor.merge(content, new_content)
+
+                            logger.debug(
+                                "[CRAWL_ENGINE] Content re-extracted after trigger '%s'",
+                                trigger.label,
+                            )
+                        except Exception as exc:
+                            logger.debug(
+                                "[CRAWL_ENGINE] Trigger re-extraction failed for '%s': %s",
+                                trigger.label, exc,
+                            )
+                            continue
+
+                # ── 7f. llm_analyzer — one call on fully merged content ────────
                 one_liner = ""
                 if content:
                     try:
-                        one_liner = await llm_analyzer.analyze(content)
+                        one_liner = await llm_analyzer.analyze(
+                            content,
+                            collector=collector,
+                        )
                     except Exception as exc:
                         logger.error(
                             "[CRAWL_ENGINE] llm_analyzer error on %s: %s",
                             actual_canonical, exc,
                         )
 
-                # ── 7e. Build and persist page doc ────────────────────────────
+                # ── 7g. Build and persist page doc ────────────────────────────
                 now    = datetime.now(timezone.utc)
                 is_new = actual_canonical not in previously_seen
 
@@ -543,6 +759,7 @@ async def run_crawl(
                         previous_doc, actual_canonical
                     ),
                     "last_seen_at":    now,
+                    "token_usage":     [],  # initialised as empty array; $push fills it
                 }
                 pages_found.append(page_doc)
 
@@ -552,6 +769,25 @@ async def run_crawl(
                 except Exception as exc:
                     logger.error(
                         "[CRAWL_ENGINE] MongoDB write failed for %s: %s",
+                        actual_canonical, exc,
+                    )
+
+                # Append token usage — separate $push so it never overwrites
+                # previous crawl records (append-only history per page).
+                try:
+                    usage_record = collector.to_dict(crawl_date=crawl_start_iso)
+                    await append_token_usage(
+                        site_name, actual_canonical, usage_record
+                    )
+                    logger.debug(
+                        "[CRAWL_ENGINE] 💰 %s | calls=%d | cost=$%.6f",
+                        actual_canonical,
+                        usage_record["call_count"],
+                        usage_record["total_cost_usd"],
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "[CRAWL_ENGINE] token_usage write failed for %s: %s",
                         actual_canonical, exc,
                     )
 

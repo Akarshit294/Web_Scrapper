@@ -209,3 +209,43 @@ async def get_first_seen(previous_doc: Optional[Dict], canonical: str) -> dateti
         if page.get("canonical_route") == canonical:
             return page.get("first_seen_at", datetime.now(timezone.utc))
     return datetime.now(timezone.utc)
+
+
+async def append_token_usage(
+    site_name:       str,
+    canonical_route: str,
+    usage:           dict,
+) -> None:
+    """
+    Append one token_usage record to the matching page subdocument.
+
+    Append-only — calling this N times across N crawl runs produces an
+    array of N records, preserving full cost history per page per crawl run.
+
+    Uses $push with the positional $ operator — only the target page's
+    token_usage array is modified, no other fields are touched.
+
+    Parameters
+    ----------
+    site_name       : e.g. "xebit"
+    canonical_route : e.g. "/dashboard/agents"
+    usage           : dict from TokenCollector.to_dict()
+    """
+    db = _get_db()   # ← consistent with every other function in this file
+    await db[SITEMAP_COLLECTION].update_one(
+        {
+            "site_name":             site_name,
+            "pages.canonical_route": canonical_route,
+        },
+        {
+            "$push": {
+                "pages.$.token_usage": usage,
+            }
+        },
+    )
+    logger.debug(
+        "[DB] token_usage appended: %s / %s (calls=%d, cost=$%.6f)",
+        site_name, canonical_route,
+        usage.get("call_count", 0),
+        usage.get("total_cost_usd", 0.0),
+    )

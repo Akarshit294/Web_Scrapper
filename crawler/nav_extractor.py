@@ -35,13 +35,14 @@ from playwright.async_api import Page
 from crawler import dom_cleaner, llm_classifier
 from crawler.llm_classifier import PendingElement
 from crawler.url_normalizer import normalize, is_navigable
+from crawler.models import ClickStep
 
 logger = logging.getLogger(__name__)
 
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
-CLICK_SETTLE_MS   = 600    # ms window for framenavigated events after a click
+CLICK_SETTLE_MS   = 1500   # ms window for framenavigated events after a click
 OVERLAY_SETTLE_MS = 400    # ms to wait after overlay open / close / restore
 SCROLL_WAIT_MS    = 400    # ms to wait after scrolling (fallback path only)
 
@@ -53,6 +54,7 @@ class ClickResult(Enum):
     OVERLAY_OPENED = "overlay_opened"
     OVERLAY_CLOSED = "overlay_closed"
     DOM_EXPANDED   = "dom_expanded"
+    CONTENT_CHANGED = "content_changed"  # visible text changed, DOM count unchanged
     NOTHING        = "nothing"
 
 
@@ -62,6 +64,8 @@ class PageSnapshot:
     url:           str
     dom_count:     int
     overlay_count: int
+    text_hash:     int = 0   # hash of visible body text — detects tab switches
+                             # and filter changes that don't alter DOM count
 
 
 @dataclass
@@ -92,14 +96,35 @@ class OverlayLevel:
 
 @dataclass
 class NavElement:
-    label:           str
-    element_type:    str         # nav_link | expandable | external_link
-    href:            str | None
-    canonical_route: str | None
-    is_external:     bool
-    selector:        str
-    nav_path_hint:   str
-    depth:           int
+    label:            str
+    element_type:     str         # nav_link | expandable | external_link
+    href:             str | None
+    canonical_route:  str | None
+    is_external:      bool
+    selector:         str
+    nav_path_hint:    str
+    depth:            int
+    overlay_triggers: list[ClickStep] = field(default_factory=list)  # NEW
+
+
+@dataclass
+class ContentTrigger:
+    """
+    An element that changed visible page content when clicked (tab switch,
+    accordion expand, filter change) without navigating or opening an overlay.
+    crawl_engine uses these to re-extract content after each click and merge
+    the new content into the page's full_content record.
+    """
+    selector:      str
+    label:         str
+    nav_path_hint: str
+
+
+@dataclass
+class ExtractionResult:
+    """Return type for nav_extractor.extract()."""
+    nav_elements:      list[NavElement]      # navigable elements → BFS queue
+    content_triggers:  list[ContentTrigger]  # elements that changed visible content
 
 
 # ── Page state snapshot ───────────────────────────────────────────────────────
@@ -112,6 +137,8 @@ async def _snapshot_page(page: Page) -> PageSnapshot:
       Signal 2: aria-modal=true                 (ARIA spec)
       Signal 3: React/Vue portals               (direct body child, position:fixed,
                                                  z-index > 100, contains interactives)
+    text_hash is a hash of visible body innerText — detects content changes
+    (tab switches, filter changes) that don't alter DOM element count.
     """
     try:
         data = await page.evaluate("""
@@ -159,6 +186,17 @@ async def _snapshot_page(page: Page) -> PageSnapshot:
                     url:          location.href,
                     domCount:     document.querySelectorAll('*').length,
                     overlayCount: overlayCount,
+                    textHash:     (() => {
+                        // Fast non-crypto hash of visible body text.
+                        // Detects tab switches, filter changes, accordion reveals
+                        // that swap content without changing DOM element count.
+                        const text = document.body?.innerText || '';
+                        let h = 0;
+                        for (let i = 0; i < text.length; i++) {
+                            h = (Math.imul(31, h) + text.charCodeAt(i)) | 0;
+                        }
+                        return h;
+                    })(),
                 };
             }
         """)
@@ -166,6 +204,7 @@ async def _snapshot_page(page: Page) -> PageSnapshot:
             url           = data["url"],
             dom_count     = data["domCount"],
             overlay_count = data["overlayCount"],
+            text_hash     = data.get("textHash", 0),
         )
     except Exception:
         return PageSnapshot(url=page.url, dom_count=0, overlay_count=0)
@@ -333,9 +372,31 @@ async def _classify_click_result(
     finally:
         page.remove_listener("framenavigated", _on_frame_navigated)
 
+    # Check if navigation occurred - either caught by listener or check current URL
     final_url = navigated_urls[-1] if navigated_urls else page.url
-    if final_url != pre.url:
+    current_url = page.url
+    
+    if current_url != pre.url or final_url != pre.url:
+        if current_url != pre.url and not navigated_urls:
+            # Navigation happened after listener was removed - log it
+            logger.debug(
+                "[NAV_EXTRACTOR] Late navigation detected (after settle window): %s → %s",
+                pre.url, current_url
+            )
         return ClickResult.NAVIGATED
+
+    # Before snapshotting, give React portals a chance to mount.
+    # Chakra/MUI modals mount after React's next render cycle, which can
+    # happen after CLICK_SETTLE_MS. A short explicit wait for dialog elements
+    # ensures we detect OVERLAY_OPENED correctly instead of falling to NOTHING.
+    try:
+        await page.wait_for_selector(
+            '[role="dialog"], [aria-modal="true"]',
+            state="visible",
+            timeout=800,
+        )
+    except Exception:
+        pass  # No overlay appeared — proceed to snapshot normally
 
     try:
         post = await _snapshot_page(page)
@@ -348,6 +409,8 @@ async def _classify_click_result(
         return ClickResult.OVERLAY_CLOSED
     if post.dom_count > pre.dom_count + 3:
         return ClickResult.DOM_EXPANDED
+    if post.text_hash != pre.text_hash:
+        return ClickResult.CONTENT_CHANGED
 
     return ClickResult.NOTHING
 
@@ -495,16 +558,20 @@ async def _restore_state(
     overlay_stack[0] is always the base level (no trigger).
     Returns True if fully restored.
     """
-    # Step 1: return to base page — wait for network to fully settle.
-    # React re-hydration after go_back takes longer than OVERLAY_SETTLE_MS;
-    # using networkidle ensures the app is interactive before we replay triggers.
+    # Step 1: return to base page — wait for network to fully settle,
+    # then sleep 2s to allow React to re-hydrate after bfcache restore.
+    # After go_back(), the page is served from bfcache (no network requests),
+    # so networkidle fires immediately — before React has re-attached event
+    # handlers. Clicking anything during that window fires into the void.
     try:
         await page.go_back()
         await page.wait_for_load_state("networkidle", timeout=10_000)
+        await page.wait_for_timeout(2_000)   # React re-hydration buffer
     except Exception:
         try:
             await page.goto(base_url, wait_until="domcontentloaded")
             await page.wait_for_load_state("networkidle", timeout=10_000)
+            await page.wait_for_timeout(2_000)
         except Exception as exc:
             logger.error("[NAV_EXTRACTOR] Restore: could not reach base page: %s", exc)
             return False
@@ -515,6 +582,14 @@ async def _restore_state(
             continue
         try:
             trigger = page.locator(level.trigger_selector).first
+            
+            # Ensure element is stable and interactable
+            try:
+                await trigger.scroll_into_view_if_needed()
+                await page.wait_for_timeout(300)  # Let scroll settle
+            except Exception:
+                pass
+            
             if not await trigger.is_visible(timeout=3_000):
                 logger.warning(
                     "[NAV_EXTRACTOR] Restore: trigger not visible: '%s'",
@@ -524,12 +599,27 @@ async def _restore_state(
 
             pre = await _snapshot_page(page)
             await trigger.click()
-            # Wait for network to settle after trigger click — overlay content
-            # is often fetched asynchronously (e.g. voice list API call).
+
+            # Wait strategy: networkidle first (for async data fetches like voice
+            # list API), then explicitly wait for the overlay element to appear
+            # in the DOM. React portals mount after network is quiet, so
+            # snapshotting immediately after networkidle sees 0 overlays.
             try:
                 await page.wait_for_load_state("networkidle", timeout=10_000)
             except Exception:
                 await page.wait_for_timeout(OVERLAY_SETTLE_MS)
+
+            # Explicitly wait for a dialog/modal to appear — up to 3s.
+            # This bridges the gap between networkidle and React portal mount.
+            try:
+                await page.wait_for_selector(
+                    '[role="dialog"], [aria-modal="true"]',
+                    state="visible",
+                    timeout=3_000,
+                )
+            except Exception:
+                pass  # No overlay appeared — snapshot will confirm below
+
             post = await _snapshot_page(page)
 
             if post.overlay_count <= pre.overlay_count:
@@ -573,6 +663,21 @@ async def _resolve_descriptor(
         if overlay_root_selector
         else page
     )
+
+    # 0. NEW: Try get_by_role FIRST for buttons (most reliable after go_back)
+    if descriptor.label and "button" in (descriptor.selector or "").lower():
+        try:
+            handle = await scope.get_by_role(
+                "button", name=descriptor.label, exact=True
+            ).first.element_handle(timeout=500)
+            if handle:
+                logger.debug(
+                    "[NAV_EXTRACTOR] Resolved '%s' via get_by_role(button)",
+                    descriptor.label,
+                )
+                return handle
+        except Exception:
+            pass
 
     # 1. Selector + label verification
     try:
@@ -705,6 +810,8 @@ async def _get_pending_llm(
     depth:                 int,
     already_explored:      set[str],
     already_pending:       set[str],
+    collector=None,
+    purpose:               str = "",
 ) -> tuple[list[PendingElement], str | None]:
     """
     Primary discovery path.
@@ -725,6 +832,8 @@ async def _get_pending_llm(
         base_domain = base_domain,
         page_url    = page.url,
         depth       = depth,
+        collector   = collector,
+        purpose     = purpose,
     )
 
     filtered = [
@@ -1056,6 +1165,8 @@ async def _get_pending(
     depth:                 int,
     already_explored:      set[str],
     already_pending:       set[str],
+    collector=None,
+    purpose:               str = "",
 ) -> tuple[list[PendingElement], str | None]:
     """
     Single call-site for element discovery used throughout extract().
@@ -1067,6 +1178,7 @@ async def _get_pending(
     pending, close_trigger = await _get_pending_llm(
         page, base_domain, overlay_root_selector,
         depth, already_explored, already_pending,
+        collector=collector, purpose=purpose,
     )
     if pending:
         return pending, close_trigger
@@ -1091,7 +1203,8 @@ async def extract(
     base_domain:    str,
     url_normalizer: Callable,
     engine_queue:   list,
-) -> list[NavElement]:
+    collector=None,
+) -> ExtractionResult:
     """
     Extract all interactive nav elements from the current page.
 
@@ -1108,14 +1221,16 @@ async def extract(
 
     Returns
     -------
-    Deduplicated list of NavElement objects. Never raises.
+    ExtractionResult with:
+      .nav_elements     — deduplicated NavElement list for BFS queue
+      .content_triggers — elements that changed visible content (tabs, accordions)
+                          crawl_engine re-extracts and merges content after each one
+    Never raises.
     """
     base_url    = page.url
     result_list: list[NavElement] = []
+    content_triggers: list[ContentTrigger] = []
     # Tracks canonical routes already added to result_list.
-    # Prevents the same normalized route from being recorded multiple times
-    # when multiple table rows / cells navigate to the same route pattern
-    # (e.g. /demohistory/{id} — all normalize to the same canonical route).
     seen_canonical_results: set[str] = set()
 
     logger.info("[NAV_EXTRACTOR] Starting extraction on %s", base_url)
@@ -1128,6 +1243,8 @@ async def extract(
             depth                 = 0,
             already_explored      = set(),
             already_pending       = set(),
+            collector             = collector,
+            purpose               = "base_page",
         )
 
         base_level = OverlayLevel(
@@ -1155,11 +1272,25 @@ async def extract(
                     "[NAV_EXTRACTOR] Overlay '%s' exhausted — closing",
                     current.trigger_label,
                 )
-                await _close_overlay(
+                closed = await _close_overlay(
                     page,
                     current.overlay_root_selector,
                     current.close_trigger,
                 )
+                if not closed:
+                    # Overlay is still open — base page elements are blocked
+                    # behind the backdrop. Navigate back to base_url to reset
+                    # page state cleanly before continuing with base level.
+                    logger.debug(
+                        "[NAV_EXTRACTOR] Overlay close failed — "
+                        "reloading base page to clear state"
+                    )
+                    try:
+                        await page.goto(base_url, wait_until="domcontentloaded")
+                        await page.wait_for_load_state("networkidle", timeout=10_000)
+                        await page.wait_for_timeout(1_000)
+                    except Exception:
+                        pass
                 overlay_stack.pop()
                 continue
 
@@ -1173,15 +1304,26 @@ async def extract(
             # it, observe the navigation, record the URL, restore state.
             if descriptor.classification in ("nav_link", "external_link"):
                 if descriptor.href is not None or descriptor.is_external:
+                    # NEW: Build overlay trigger chain
+                    overlay_chain: list[ClickStep] = []
+                    for level in overlay_stack[1:]:  # Skip base level
+                        overlay_chain.append(ClickStep(
+                            label         = level.trigger_label,
+                            selector      = level.trigger_selector,
+                            nav_path_hint = "overlay",
+                            source_url    = base_url,
+                        ))
+                    
                     nav_el = NavElement(
-                        label           = descriptor.label,
-                        element_type    = descriptor.classification,
-                        href            = descriptor.href,
-                        canonical_route = descriptor.canonical_route,
-                        is_external     = descriptor.is_external,
-                        selector        = descriptor.selector,
-                        nav_path_hint   = descriptor.nav_path_hint,
-                        depth           = descriptor.depth,
+                        label            = descriptor.label,
+                        element_type     = descriptor.classification,
+                        href             = descriptor.href,
+                        canonical_route  = descriptor.canonical_route,
+                        is_external      = descriptor.is_external,
+                        selector         = descriptor.selector,
+                        nav_path_hint    = descriptor.nav_path_hint,
+                        depth            = descriptor.depth,
+                        overlay_triggers = overlay_chain,  # NEW
                     )
                     result_list.append(nav_el)
                     if descriptor.canonical_route:
@@ -1254,15 +1396,26 @@ async def extract(
                 if canonical:
                     seen_canonical_results.add(canonical)
 
+                # NEW: Build overlay trigger chain
+                overlay_chain: list[ClickStep] = []
+                for level in overlay_stack[1:]:  # Skip base level
+                    overlay_chain.append(ClickStep(
+                        label         = level.trigger_label,
+                        selector      = level.trigger_selector,
+                        nav_path_hint = "overlay",
+                        source_url    = base_url,
+                    ))
+
                 result_list.append(NavElement(
-                    label           = descriptor.label,
-                    element_type    = "nav_link",
-                    href            = new_url,
-                    canonical_route = canonical,
-                    is_external     = False,
-                    selector        = descriptor.selector,
-                    nav_path_hint   = descriptor.nav_path_hint,
-                    depth           = descriptor.depth,
+                    label            = descriptor.label,
+                    element_type     = "nav_link",
+                    href             = new_url,
+                    canonical_route  = canonical,
+                    is_external      = False,
+                    selector         = descriptor.selector,
+                    nav_path_hint    = descriptor.nav_path_hint,
+                    depth            = descriptor.depth,
+                    overlay_triggers = overlay_chain,  # NEW
                 ))
 
                 logger.info(
@@ -1286,6 +1439,8 @@ async def extract(
                     depth                 = new_depth,
                     already_explored      = set(),
                     already_pending       = set(),
+                    collector             = collector,
+                    purpose               = f"overlay:{descriptor.label}",
                 )
                 new_level = OverlayLevel(
                     trigger_selector      = descriptor.selector,
@@ -1321,6 +1476,8 @@ async def extract(
                     depth                 = descriptor.depth,
                     already_explored      = current.explored,
                     already_pending       = pending_selectors,
+                    collector             = collector,
+                    purpose               = f"dom_expanded:{descriptor.label}",
                 )
                 # Prepend — newly revealed items are processed immediately
                 current.pending.extendleft(reversed(new_elements))
@@ -1328,6 +1485,22 @@ async def extract(
                 logger.debug(
                     "[NAV_EXTRACTOR] DOM expanded by '%s' — %d new elements",
                     descriptor.label, len(new_elements),
+                )
+
+            # ── CONTENT_CHANGED ───────────────────────────────────────────────
+            # Visible text changed without DOM count change or overlay —
+            # this is a tab switch, accordion reveal, or filter change.
+            # Record as a content_trigger so crawl_engine can re-extract
+            # and merge the new content into the page record.
+            elif click_result == ClickResult.CONTENT_CHANGED:
+                content_triggers.append(ContentTrigger(
+                    selector      = descriptor.selector,
+                    label         = descriptor.label,
+                    nav_path_hint = descriptor.nav_path_hint,
+                ))
+                logger.debug(
+                    "[NAV_EXTRACTOR] Content changed by '%s' — queued for re-extraction",
+                    descriptor.label,
                 )
 
             # ── NOTHING ───────────────────────────────────────────────────────
@@ -1342,11 +1515,16 @@ async def extract(
 
     logger.info(
         "[NAV_EXTRACTOR] Extraction complete on %s — "
-        "%d elements (%d nav_link, %d expandable, %d external)",
+        "%d elements (%d nav_link, %d expandable, %d external) | "
+        "%d content_triggers",
         base_url, len(result),
         sum(1 for e in result if e.element_type == "nav_link"),
         sum(1 for e in result if e.element_type == "expandable"),
         sum(1 for e in result if e.element_type == "external_link"),
+        len(content_triggers),
     )
 
-    return result
+    return ExtractionResult(
+        nav_elements     = result,
+        content_triggers = content_triggers,
+    )

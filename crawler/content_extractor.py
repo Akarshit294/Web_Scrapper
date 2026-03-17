@@ -47,17 +47,21 @@ class MetricCard:
 
 @dataclass
 class PageContent:
-    url:            str
-    title:          str
-    headings:       list[str]       = field(default_factory=list)
-    table_headers:  list[str]       = field(default_factory=list)
-    metric_cards:   list[MetricCard] = field(default_factory=list)
-    chart_labels:   list[str]       = field(default_factory=list)
-    form_fields:    list[str]       = field(default_factory=list)
-    action_labels:  list[str]       = field(default_factory=list)
-    breadcrumb:     list[str]       = field(default_factory=list)
-    empty_state:    str | None      = None
-    extracted_at:   str             = ""
+    url:                   str
+    title:                 str
+    headings:              list[str]        = field(default_factory=list)
+    table_headers:         list[str]        = field(default_factory=list)
+    metric_cards:          list[MetricCard] = field(default_factory=list)
+    chart_labels:          list[str]        = field(default_factory=list)
+    form_fields:           list[str]        = field(default_factory=list)
+    action_labels:         list[str]        = field(default_factory=list)
+    breadcrumb:            list[str]        = field(default_factory=list)
+    empty_state:           str | None       = None
+    extracted_at:          str              = ""
+    interactive_elements:  list[str]        = field(default_factory=list)
+    # All interactable element labels on the page — nav items, buttons, tabs,
+    # accordion headers, expandables. Populated from dom_cleaner output.
+    # Ensures elements that produce NOTHING when clicked are still documented.
 
 
 # ── Visibility helper ─────────────────────────────────────────────────────────
@@ -657,13 +661,17 @@ async def _detect_empty_state(
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-async def extract(page: Page) -> PageContent:
+async def extract(page: Page, interactive_elements: list[str] | None = None) -> PageContent:
     """
     Extract all descriptive content from the current page.
 
     Parameters
     ----------
-    page : Fully loaded, DOM-stable Playwright Page.
+    page                 : Fully loaded, DOM-stable Playwright Page.
+    interactive_elements : All interactable element labels from dom_cleaner.
+                           Stored as-is — ensures nav items, tabs, accordion
+                           headers etc. are documented even if clicking them
+                           produces no navigation or DOM change.
 
     Returns
     -------
@@ -688,26 +696,123 @@ async def extract(page: Page) -> PageContent:
     extracted_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     content = PageContent(
-        url           = current_url,
-        title         = title,
+        url                  = current_url,
+        title                = title,
+        headings             = headings,
+        table_headers        = table_headers,
+        metric_cards         = metric_cards,
+        chart_labels         = chart_labels,
+        form_fields          = form_fields,
+        action_labels        = action_labels,
+        breadcrumb           = breadcrumb,
+        empty_state          = empty_state,
+        extracted_at         = extracted_at,
+        interactive_elements = list(dict.fromkeys(interactive_elements or [])),
+    )
+
+    logger.info(
+        "[CONTENT_EXTRACTOR] Extraction complete — "
+        "headings=%d, tables=%d, metrics=%d, charts=%d, "
+        "forms=%d, actions=%d, breadcrumb=%d, interactive=%d, empty=%s",
+        len(headings), len(table_headers), len(metric_cards), len(chart_labels),
+        len(form_fields), len(action_labels), len(breadcrumb),
+        len(content.interactive_elements),
+        "yes" if empty_state else "no",
+    )
+
+    return content
+
+
+async def extract_after_trigger(page: Page) -> PageContent:
+    """
+    Lightweight re-extraction after a tab/accordion click.
+
+    Runs all DOM scrapers but skips title extraction (title doesn't change
+    on tab switches) and skips the extracted_at timestamp (caller fills it
+    when merging). Zero LLM calls — pure DOM reading.
+
+    Used by crawl_engine to capture content revealed by content_triggers.
+    """
+    headings      = await _extract_headings(page)
+    table_headers = await _extract_table_headers(page)
+    metric_cards  = await _extract_metric_cards(page)
+    chart_labels  = await _extract_chart_labels(page)
+    form_fields   = await _extract_form_fields(page)
+    action_labels = await _extract_action_labels(page)
+
+    return PageContent(
+        url           = page.url,
+        title         = "",           # caller keeps original title
         headings      = headings,
         table_headers = table_headers,
         metric_cards  = metric_cards,
         chart_labels  = chart_labels,
         form_fields   = form_fields,
         action_labels = action_labels,
-        breadcrumb    = breadcrumb,
-        empty_state   = empty_state,
-        extracted_at  = extracted_at,
+        breadcrumb    = [],           # breadcrumb doesn't change per tab
+        empty_state   = None,
+        extracted_at  = "",
     )
 
-    logger.info(
-        "[CONTENT_EXTRACTOR] Extraction complete — "
-        "headings=%d, tables=%d, metrics=%d, charts=%d, "
-        "forms=%d, actions=%d, breadcrumb=%d, empty=%s",
-        len(headings), len(table_headers), len(metric_cards), len(chart_labels),
-        len(form_fields), len(action_labels), len(breadcrumb),
-        "yes" if empty_state else "no",
+
+def merge(base: PageContent, new: PageContent) -> PageContent:
+    """
+    Merge new PageContent into base, adding any values not already present.
+
+    Strategy: set-union on all list fields, deduplicating by value.
+    For metric_cards: deduplicate by label.
+    Title, url, breadcrumb, empty_state, extracted_at come from base.
+
+    Zero LLM calls. Pure Python. Called once per content_trigger.
+    """
+    def _merge_list(a: list, b: list) -> list:
+        seen = set()
+        result = []
+        for item in a + b:
+            key = item if isinstance(item, str) else str(item)
+            if key not in seen:
+                seen.add(key)
+                result.append(item)
+        return result
+
+    def _merge_metrics(
+        a: list[MetricCard], b: list[MetricCard]
+    ) -> list[MetricCard]:
+        seen_labels: set[str] = {m.label for m in a}
+        result = list(a)
+        for m in b:
+            if m.label not in seen_labels:
+                seen_labels.add(m.label)
+                result.append(m)
+        return result
+
+    merged = PageContent(
+        url                  = base.url,
+        title                = base.title,
+        headings             = _merge_list(base.headings,      new.headings),
+        table_headers        = _merge_list(base.table_headers, new.table_headers),
+        metric_cards         = _merge_metrics(base.metric_cards, new.metric_cards),
+        chart_labels         = _merge_list(base.chart_labels,  new.chart_labels),
+        form_fields          = _merge_list(base.form_fields,   new.form_fields),
+        action_labels        = _merge_list(base.action_labels, new.action_labels),
+        breadcrumb           = base.breadcrumb,
+        empty_state          = base.empty_state,
+        extracted_at         = base.extracted_at,
+        interactive_elements = _merge_list(
+            base.interactive_elements, new.interactive_elements
+        ),
     )
 
-    return content
+    added = (
+        len(merged.headings)      - len(base.headings)
+        + len(merged.table_headers) - len(base.table_headers)
+        + len(merged.metric_cards)  - len(base.metric_cards)
+        + len(merged.form_fields)   - len(base.form_fields)
+        + len(merged.action_labels) - len(base.action_labels)
+    )
+    if added:
+        logger.debug(
+            "[CONTENT_EXTRACTOR] Merge added %d new content items", added
+        )
+
+    return merged

@@ -109,8 +109,35 @@ Each item must have exactly these keys:
 
 Classification — use your judgment based on context:
 - nav_link      Navigates to a different URL/route when clicked.
+                Also includes: 
+                • Buttons inside modals/dialogs where the container label contains
+                  "Select" or "Choose" (e.g., "Select Agent Type").
+                  These are option selectors that navigate to a creation or detail flow
+                  for the chosen option. Classify ALL such buttons as nav_link.
+                  Example: In a "Select Agent Type" modal with buttons "Website Demo Agent"
+                  and "Presentation Agent", both are nav_link (they navigate to create
+                  that agent type).
+                • Sidebar/menu items that change the current route.
+                
+                IMPORTANT — Table row sampling rule:
+                When multiple <tr> elements share the same label and are siblings
+                in the same table (e.g., 10 rows all labeled "Xebit's Demo Agent"),
+                classify ONLY THE FIRST occurrence as nav_link.
+                All subsequent rows with identical labels should be classified as
+                "action" — they're data rows, not unique navigation targets.
+                Example: If you see tr:has-text("Demo Session") appearing 10 times
+                with the same label, classify the first as nav_link, the other 9 as action.
+                
 - expandable    Opens new content (inline or overlay) without navigating.
+                Includes: accordion toggles, dropdown triggers, drawer openers,
+                collapsible section headers.
+                Top-level page buttons labelled "Create", "New", or "Add" almost
+                always open a modal or form — classify as expandable unless they
+                are visibly inside a <form> or table cell, where they may submit.
 - action        Performs a data operation — never navigates.
+                Includes: delete, remove, save, submit, upload, copy, export,
+                logout, search/filter.
+                Double check: Buttons in "Select X" or "Choose X" modals - they may navvigate to new page.
 - dismiss       Closes/dismisses the current overlay. Only valid inside a modal
                 or drawer context. At most one per overlay.
 - external_link <a href> pointing outside the page domain.
@@ -127,14 +154,15 @@ Context signals to use:
 
 Selector generation — use the FIRST rule that applies:
 1. aria-label    → button[aria-label="Close"]   ← USE THIS if aria-label exists. ALWAYS.
+                   Exception: if multiple elements share the same aria-label (e.g. many
+                   "Expand" buttons), fall through to rule 5 scoped with context.
 2. data-testid   → [data-testid="submit-btn"]
 3. href          → a[href="/dashboard/agents"]
 4. role + text   → [role="tab"]:has-text("OpenAI")
 5. tag + text    → button:has-text("Save")       (only when label is unique on the page)
-
-NEVER use nth-child, :nth-of-type, or any positional selector.
-NEVER use [class*="css-N"] where N is a short hash (e.g. css-0, css-1a2).
-If an element has aria-label, rule 1 MUST be used — no exceptions.\
+   For repeated labels with unique siblings context, include the container label:
+   If an element has siblings=[...] showing its section, note this in reasoning
+   but selector must still be CSS-only — use the ELEMENT's own class if available.\
 """
 
 
@@ -283,7 +311,7 @@ def _build_prompt(
 
 # ── Token usage logging ───────────────────────────────────────────────────────
 
-def _log_usage(page_url: str, usage) -> float:
+def _log_usage(page_url: str, usage, collector=None, purpose: str = "base_page") -> float:
     """Log per-call token usage and update session totals. Returns call cost USD."""
     global _session_input_tokens, _session_cached_input_tokens
     global _session_output_tokens, _session_total_cost, _session_call_count
@@ -317,12 +345,24 @@ def _log_usage(page_url: str, usage) -> float:
         input_tokens, cached_tokens, output_tokens,
         call_cost, _session_total_cost, _session_call_count,
     )
+
+    # Feed into per-page collector if provided
+    if collector is not None:
+        collector.record(
+            module        = "llm_classifier",
+            purpose       = purpose,
+            input_tokens  = input_tokens,
+            cached_tokens = cached_tokens,
+            output_tokens = output_tokens,
+            cost_usd      = call_cost,
+        )
+
     return call_cost
 
 
 # ── LLM call ─────────────────────────────────────────────────────────────────
 
-async def _call_llm(user_prompt: str, page_url: str) -> str:
+async def _call_llm(user_prompt: str, page_url: str, collector=None, purpose: str = "base_page") -> str:
     """
     Single LLM call with one retry on 429.
     Returns raw response text. Raises on non-retriable errors.
@@ -340,7 +380,7 @@ async def _call_llm(user_prompt: str, page_url: str) -> str:
                 temperature = TEMPERATURE,
             )
             text = response.choices[0].message.content or ""
-            _log_usage(page_url, response.usage)
+            _log_usage(page_url, response.usage, collector=collector, purpose=purpose)
             return text
 
         except Exception as exc:
@@ -532,6 +572,8 @@ async def classify(
     base_domain: str,
     page_url:    str,
     depth:       int = 0,
+    collector=None,
+    purpose:     str = "",
 ) -> ClassifyResult:
     """
     Classify a list of DOM elements.
@@ -542,6 +584,11 @@ async def classify(
     base_domain : e.g. "xebit.ai" — used for external link detection.
     page_url    : Current page URL — included in prompt for context.
     depth       : Overlay stack depth. 0 = base page, 1 = inside first overlay.
+    collector   : Optional TokenCollector. Records token usage for this call.
+                  Pass None to skip (logs to session totals only, no DB record).
+    purpose     : Human label for this call, e.g. "base_page",
+                  "overlay:Create Agent". Stored in token_usage.calls[].purpose.
+                  Defaults to "base_page" or "overlay:depth=N".
 
     Returns
     -------
@@ -554,6 +601,9 @@ async def classify(
         logger.debug("[LLM_CLASSIFIER] No elements to classify")
         return ClassifyResult(pending=[], close_trigger=None)
 
+    # Build purpose label if not supplied
+    call_purpose = purpose or ("base_page" if depth == 0 else f"overlay:depth={depth}")
+
     logger.info(
         "[LLM_CLASSIFIER] Classifying %d elements on %s (depth=%d)",
         len(elements), page_url, depth,
@@ -562,7 +612,10 @@ async def classify(
     user_prompt = _build_prompt(elements, base_domain, page_url)
 
     try:
-        raw = await _call_llm(user_prompt, page_url)
+        raw = await _call_llm(
+            user_prompt, page_url,
+            collector=collector, purpose=call_purpose,
+        )
     except Exception as exc:
         logger.warning(
             "[LLM_CLASSIFIER] LLM call failed for %s: %s — returning empty",
