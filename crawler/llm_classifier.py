@@ -31,11 +31,11 @@ logger = logging.getLogger(__name__)
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
-MODEL               = "gpt-4.1-mini"
+MODEL               = "gpt-4.1"
 TEMPERATURE         = 0.0      # classification must be deterministic
 RETRY_DELAY_SECONDS = 5.0      # wait before single retry on 429
 
-# Pricing per token (USD) — gpt-4.1-mini
+# Pricing per token (USD) — gpt-4.1
 _PRICE_INPUT        = 0.80 / 1_000_000
 _PRICE_CACHED_INPUT = 0.20 / 1_000_000
 _PRICE_OUTPUT       = 3.20 / 1_000_000
@@ -105,66 +105,132 @@ Each item must have exactly these keys:
   "classification" : one of "nav_link" | "expandable" | "action" | "dismiss" | "external_link"
   "selector"       : CSS selector string that uniquely identifies this element
   "nav_path_hint"  : short context string, e.g. "sidebar", "modal", "table_row", "page"
-  "reasoning"      : one sentence (for debugging only)
+  "reasoning"      : one sentence format: "Classified as X because [signal used] — not Y because [reason ruled out]"
 
-Classification — use your judgment based on context:
+━━━ CLASSIFICATION RULES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 - nav_link      Navigates to a different URL/route when clicked.
-                Also includes: 
+
+                Includes:
+                • Any <a href> pointing to a same-domain route not in ALREADY DISCOVERED ROUTES.
+                • Sidebar/menu <p>, <div>, <span> items with no href that navigate client-side,
+                  UNLESS their label matches a route in ALREADY DISCOVERED ROUTES (see below).
                 • Buttons inside modals/dialogs where the container label contains
-                  "Select" or "Choose" (e.g., "Select Agent Type").
-                  These are option selectors that navigate to a creation or detail flow
-                  for the chosen option. Classify ALL such buttons as nav_link.
-                  Example: In a "Select Agent Type" modal with buttons "Website Demo Agent"
-                  and "Presentation Agent", both are nav_link (they navigate to create
-                  that agent type).
-                • Sidebar/menu items that change the current route.
-                
+                  "Select" or "Choose" (e.g., "Select Agent Type", "Choose Template").
+                  ALL option buttons in such modals are nav_link — they navigate to a
+                  creation or detail flow for the chosen option.
+                  Example: Modal "Select Agent Type" with buttons "Website Demo Agent"
+                  and "Presentation Agent" → both are nav_link.
+
+                IMPORTANT — Skip already-discovered routes (href-based):
+                If the element has an href, normalize it and check against
+                ALREADY DISCOVERED ROUTES. If it matches → classify as "action".
+
+                IMPORTANT — Skip already-discovered routes (label-based, no href):
+                If the element has NO href but its label clearly maps to a known route:
+                  "Agents"        → /dashboard/agents
+                  "Demo History"  → /dashboard/demohistory
+                  "Train Agents"  → /dashboard/train
+                  "Analytics"     → /dashboard/analytics
+                  "Configuration" → /dashboard/configuration
+                Apply the same fuzzy matching for any label — strip spaces, lowercase,
+                check if it appears in any known route path segment.
+                If it matches a route in ALREADY DISCOVERED ROUTES → classify as "action".
+
                 IMPORTANT — Table row sampling rule:
-                When multiple <tr> elements share the same label and are siblings
-                in the same table (e.g., 10 rows all labeled "Xebit's Demo Agent"),
-                classify ONLY THE FIRST occurrence as nav_link.
-                All subsequent rows with identical labels should be classified as
-                "action" — they're data rows, not unique navigation targets.
-                Example: If you see tr:has-text("Demo Session") appearing 10 times
-                with the same label, classify the first as nav_link, the other 9 as action.
-                
+                When multiple <tr> elements share the same label in the same table,
+                classify ONLY THE FIRST as nav_link. All others → "action".
+                This applies even when rows have cursor=pointer.
+                Example: 10 rows all labeled "Xebit's Demo Agent" → first is nav_link, rest are action.
+
+                IMPORTANT — Skip already-clicked elements and their toggle states:
+                If an element's label appears in "ALREADY CLICKED ELEMENTS ON THIS PAGE",
+                classify as "action" — it was already processed.
+
+                These toggle pairs are ABSOLUTE RULES — no exceptions, no judgment needed:
+                "Expand All"  clicked → "Collapse All" is action
+                "Collapse All" clicked → "Expand All" is action
+                "Expand"      clicked → "Collapse" is action
+                "Collapse"    clicked → "Expand" is action
+                "Show All"    clicked → "Hide All" is action
+                "Hide All"    clicked → "Show All" is action
+                "Show"        clicked → "Hide" is action
+                "Hide"        clicked → "Show" is action
+                "Open"        clicked → "Close" is action
+                "Close"       clicked → "Open" is action
+
+                For any other toggle pair not listed above — if an element looks like the
+                undo/reverse of something already clicked, classify as "action". Use semantic
+                judgment only for unlisted pairs. The listed pairs above require no judgment
+                — they are always action if their counterpart was clicked.
+
 - expandable    Opens new content (inline or overlay) without navigating.
-                Includes: accordion toggles, dropdown triggers, drawer openers,
-                collapsible section headers.
-                Top-level page buttons labelled "Create", "New", or "Add" almost
-                always open a modal or form — classify as expandable unless they
-                are visibly inside a <form> or table cell, where they may submit.
-- action        Performs a data operation — never navigates.
-                Includes: delete, remove, save, submit, upload, copy, export,
-                logout, search/filter.
-                Double check: Buttons in "Select X" or "Choose X" modals - they may navvigate to new page.
-- dismiss       Closes/dismisses the current overlay. Only valid inside a modal
-                or drawer context. At most one per overlay.
+                Includes: accordion section headers, dropdown triggers, drawer openers,
+                collapsible panels, tab switchers.
+
+                "Create", "New", "Add" buttons at the top level of a page almost always
+                open a modal or form → classify as expandable.
+                EXCEPTION: If the "Create/New/Add" button is inside a "Select X" or
+                "Choose X" modal → classify as nav_link (it navigates to a creation flow).
+
+                "Expand", "Collapse", "Toggle", "Show", "Hide" buttons → expandable.
+                Note: "Collapse" and "Hide" are also expandable (they toggle state),
+                not action — they reveal/hide inline content without data operations.
+
+- action        Performs a data operation or has no navigation/expansion effect.
+                Includes:
+                • delete, remove, save, submit, upload, copy, export, logout, search, filter
+                • Pagination controls: "First page", "Previous page", "1", "2", "Next page", "Last page"
+                • User avatar / profile elements (e.g. div with aria-label matching a person's name)
+                • Any sidebar/menu item whose label matches an ALREADY DISCOVERED ROUTE (see nav_link rules)
+                • Duplicate table rows (all except the first row with a given label)
+
+- dismiss       Closes/dismisses the current overlay.
+                Valid ONLY inside a modal or drawer context.
+                A modal may have MULTIPLE dismiss triggers — a × icon button, a "Cancel" button,
+                a "Close" button. Classify ALL of them as dismiss, not just one.
+                The first dismiss element found becomes the close_trigger.
+                A page-level "Cancel" button (container=page, no modal ancestor) 
+                is NOT dismiss — classify as action.
+
 - external_link <a href> pointing outside the page domain.
 
-Context signals to use:
-- The ({context}) token tells you the structural container type.
-- container="{label}" tells you the semantic purpose of that container.
-  Use it to reason about elements: rows inside container="Select a voice"
-  are voice-selection options (action), not navigation.
-- siblings=[...] tells you what other elements share the same container.
-  A group of sidebar-like labels sharing siblings signals they are all nav_link.
-- Elements inside a modal/drawer: judge their purpose from the container label.
-  A table inside a dialog offering choices is a selection UI, not a data table.
+━━━ CONTEXT SIGNALS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Selector generation — use the FIRST rule that applies:
-1. aria-label    → button[aria-label="Close"]   ← USE THIS if aria-label exists. ALWAYS.
-                   Exception: if multiple elements share the same aria-label (e.g. many
-                   "Expand" buttons), fall through to rule 5 scoped with context.
-2. data-testid   → [data-testid="submit-btn"]
-3. href          → a[href="/dashboard/agents"]
-4. role + text   → [role="tab"]:has-text("OpenAI")
-5. tag + text    → button:has-text("Save")       (only when label is unique on the page)
-   For repeated labels with unique siblings context, include the container label:
-   If an element has siblings=[...] showing its section, note this in reasoning
-   but selector must still be CSS-only — use the ELEMENT's own class if available.\
+- ({context}) tells you the structural container: "page", "modal", "nav", "table_row", etc. If the ({context}) token shows "page" — the element is NOT inside 
+a modal. dismiss is invalid for page-context elements.
+- container="{label}" tells you the semantic purpose of the nearest ancestor container.
+  Use it heavily: rows inside container="Select a voice" are voice options (action),
+  not navigation targets. Buttons inside container="Add Dynamic Variable" are form
+  actions (action or dismiss), not navigation.
+- siblings=[...] tells you peer elements in the same container.
+  A group of sidebar-like labels sharing siblings ("Agents", "Train Agents", "Analytics")
+  signals they are all sidebar nav items.
+- Elements inside a modal/drawer: always judge from the container label first.
+
+━━━ SELECTOR GENERATION ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Use the FIRST rule that applies:
+
+1. aria-label (unique on page) → [aria-label="Go back"]
+   Use ONLY if aria-label is unique. Check: if multiple elements share the same
+   aria-label (e.g. 10 buttons all have aria-label="Toggle details"), DO NOT use
+   this rule — fall through to rule 5.
+
+2. data-testid → [data-testid="submit-btn"]
+
+3. href → a[href="/dashboard/agents"]
+
+4. role + text (unique combination) → [role="tab"]:has-text("OpenAI")
+
+5. tag + text — use when label is unique on the page → button:has-text("Save")
+   When aria-label is NOT unique (e.g. many "Toggle details" buttons), scope the
+   selector to the nearest stable ancestor using its aria-label:
+     [aria-label="Voice Settings"] button[aria-label="Toggle details"]
+     [aria-label="Route Settings"] button[aria-label="Toggle details"]
+   NEVER use :nth-of-type() or :nth-child() — these break when DOM structure changes.
+   NEVER use CSS-in-JS hash classes like [class*="css-0"] — these change on rebuild.\
 """
-
 
 def _ancestor_context(el: ElementData) -> str:
     """
@@ -293,6 +359,8 @@ def _build_prompt(
     elements: list[ElementData],
     base_domain: str,
     page_url: str,
+    known_routes_context: str,
+    clicked_labels_context: str = "",
 ) -> str:
     """
     Build the user-turn message: page context header + one line per element.
@@ -300,6 +368,8 @@ def _build_prompt(
     lines = [
         f"Page URL: {page_url}",
         f"Page domain: {base_domain}",
+        f"{known_routes_context}\n",
+        f"{clicked_labels_context}\n",
         "",
         "Elements:",
     ]
@@ -574,6 +644,9 @@ async def classify(
     depth:       int = 0,
     collector=None,
     purpose:     str = "",
+    visited_routes: set[str] | None = None,   
+    queued_routes:  set[str] | None = None,
+    explored_labels: set[str] | None = None,   
 ) -> ClassifyResult:
     """
     Classify a list of DOM elements.
@@ -589,6 +662,9 @@ async def classify(
     purpose     : Human label for this call, e.g. "base_page",
                   "overlay:Create Agent". Stored in token_usage.calls[].purpose.
                   Defaults to "base_page" or "overlay:depth=N".
+    visited_routes : Routes already crawled (canonical format)
+    queued_routes  : Routes queued but not yet crawled (canonical format)
+                     Elements with href pointing to these routes are skipped.
 
     Returns
     -------
@@ -597,6 +673,10 @@ async def classify(
       .close_trigger — CSS selector for the dismiss button (or None)
     Never raises — returns ClassifyResult([], None) on failure.
     """
+
+    visited_routes = visited_routes or set()
+    queued_routes = queued_routes or set()
+
     if not elements:
         logger.debug("[LLM_CLASSIFIER] No elements to classify")
         return ClassifyResult(pending=[], close_trigger=None)
@@ -609,7 +689,29 @@ async def classify(
         len(elements), page_url, depth,
     )
 
-    user_prompt = _build_prompt(elements, base_domain, page_url)
+    # Build exclusion context for LLM
+    known_routes_context = ""
+    if visited_routes or queued_routes:
+        all_known = sorted(visited_routes | queued_routes)
+        if all_known:
+            # Only include first 30 to avoid prompt bloat
+            sample = all_known[:30]
+            known_routes_context = (
+                "\n\nALREADY DISCOVERED ROUTES (skip elements pointing to these):\n"
+                + "\n".join(f"- {route}" for route in sample)
+            )
+            if len(all_known) > 30:
+                known_routes_context += f"\n... and {len(all_known) - 30} more"
+
+    clicked_labels_context = ""
+    if explored_labels:
+        clicked_labels_context = (
+            "\nALREADY CLICKED ELEMENTS ON THIS PAGE "
+            "(classify opposite/toggle states as action):\n"
+            + "\n".join(f"- {label}" for label in sorted(explored_labels))
+        )
+
+    user_prompt = _build_prompt(elements, base_domain, page_url, known_routes_context, clicked_labels_context)
 
     try:
         raw = await _call_llm(

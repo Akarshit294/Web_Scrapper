@@ -42,7 +42,7 @@ def _is_session_stale(profile: dict) -> bool:
     return age_h > SESSION_MAX_AGE_HOURS
 
 
-async def run(site_name: str, crawl: bool = False):
+async def run(site_name: str, crawl: bool = False, exhaustive: bool = False, heuristic_urls: bool = False):
     # ── 1. Look up registered credentials ────────────────────────────────────
     profile = await get_login_info_by_name(site_name)
     if not profile:
@@ -84,12 +84,20 @@ async def run(site_name: str, crawl: bool = False):
             print("\n❌ Could not establish browser session — aborting crawl.")
             sys.exit(1)
 
+        # Log crawl mode
+        mode_desc = "exhaustive (clicking all repeated elements)" if exhaustive else "sampling (smart pattern detection)"
+        url_mode = "heuristic (deduplicating slug/UUID patterns)" if heuristic_urls else "strict (unique URLs)"
+        print(f"🔍 Mode  : {mode_desc}")
+        print(f"🔗 URLs  : {url_mode}\n")
+
         # Pass the already-open browser directly to run_crawl — no second login
         result = await run_crawl(
             site_name,
             browser=browser,
             context=context,
             page=page,
+            exhaustive_mode=exhaustive,
+            heuristic_urls=heuristic_urls,
         )
 
         print(f"\n✅ Crawl complete!")
@@ -120,12 +128,21 @@ async def run(site_name: str, crawl: bool = False):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("\n❌ Usage:  uv run python main.py <site_name> [--crawl]")
+        print("\n❌ Usage:  uv run python main.py <site_name> [--crawl] [--exhaustive] [--heuristic-urls]")
         print("   Example: uv run python main.py xebit")
-        print("   Example: uv run python main.py xebit --crawl\n")
+        print("   Example: uv run python main.py xebit --crawl")
+        print("   Example: uv run python main.py xebit --crawl --exhaustive")
+        print("   Example: uv run python main.py xebit --crawl --heuristic-urls")
+        print("\n   --exhaustive    : Click all repeated elements (slower, more thorough)")
+        print("                     Default: samples first 2 of any pattern with 5+ identical elements")
+        print("   --heuristic-urls: Treat slug/UUID/date URLs as same template")
+        print("                     Example: /blog/2024-03-17-post → /blog/{id}")
+        print("                     Default: strict matching (each URL is unique)\n")
         sys.exit(1)
 
-    site_name = sys.argv[1].strip().lower()
-    crawl     = "--crawl" in sys.argv
+    site_name      = sys.argv[1].strip().lower()
+    crawl          = "--crawl" in sys.argv
+    exhaustive     = "--exhaustive" in sys.argv
+    heuristic_urls = "--heuristic-urls" in sys.argv
 
-    asyncio.run(run(site_name, crawl=crawl))
+    asyncio.run(run(site_name, crawl=crawl, exhaustive=exhaustive, heuristic_urls=heuristic_urls))

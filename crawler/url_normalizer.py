@@ -128,7 +128,7 @@ def _normalize_segment_heuristic(segment: str) -> str:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def normalize(url: str, heuristic: bool = False) -> str:
+def normalize(url: str, heuristic: bool = True) -> str:
     """
     Return a canonical route string for any URL or path.
 

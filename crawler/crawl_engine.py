@@ -82,15 +82,39 @@ def _is_login_page(url: str) -> bool:
 
 # ── Nav listener ──────────────────────────────────────────────────────────────
 
-def _register_nav_listener(page: Page, base_domain: str) -> None:
-    """Register framenavigated listener for the full crawl session."""
+def _register_nav_listener(
+    page: Page,
+    base_domain: str,
+    unexpected_nav_signal: dict | None = None,
+) -> None:
+    """
+    Register framenavigated listener for the full crawl session.
+    
+    Parameters:
+    -----------
+    unexpected_nav_signal : Shared mutable dict to signal nav_extractor
+                            when unexpected navigation occurs.
+                            Format: {"url": str | None, "base_url": str}
+    """
     def _on_navigation(frame):
         if frame != page.main_frame:
             return   # ignore iframe navigations
         new_url = frame.url
         if not _is_in_scope(new_url, base_domain):
             return   # ignore out-of-scope navigations
+        
         logger.debug("[CRAWL_ENGINE] Navigation detected → %s", new_url)
+        
+        # Signal nav_extractor if this navigation is unexpected
+        # (i.e., navigated away from the page being extracted)
+        if unexpected_nav_signal:
+            base_url = unexpected_nav_signal.get("base_url")
+            if base_url and new_url != base_url:
+                unexpected_nav_signal["url"] = new_url
+                logger.debug(
+                    "[CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: %s → %s",
+                    base_url, new_url
+                )
 
     page.on("framenavigated", _on_navigation)
 
@@ -425,6 +449,8 @@ async def run_crawl(
     browser=None,
     context=None,
     page: Page | None = None,
+    exhaustive_mode: bool = False,
+    heuristic_urls: bool = False,
 ) -> CrawlResult:
     """
     Run a full BFS crawl for the given registered site.
@@ -440,7 +466,10 @@ async def run_crawl(
     """
     start_time      = time.time()
     crawl_start_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    logger.info("[CRAWL_ENGINE] Crawl starting for site: %s", site_name)
+    logger.info(
+        "[CRAWL_ENGINE] Crawl starting for site: %s (exhaustive_mode=%s)",
+        site_name, exhaustive_mode
+    )
 
     # ── 1. Load credentials ───────────────────────────────────────────────────
     profile = await get_login_info_by_name(site_name)
@@ -460,6 +489,15 @@ async def run_crawl(
             p["canonical_route"]
             for p in previous_doc.get("pages", [])
         }
+
+    # ── 2b. Configure URL normalizer based on heuristic flag ──────────────────
+    from functools import partial
+    url_normalizer = partial(normalize, heuristic=heuristic_urls)
+    
+    logger.info(
+        "[CRAWL_ENGINE] URL normalization mode: %s",
+        "heuristic (deduplicating patterns)" if heuristic_urls else "strict"
+    )
 
     # ── 3. Mark crawl in_progress ─────────────────────────────────────────────
     await upsert_site_map(site_name, site_url, {
@@ -487,7 +525,10 @@ async def run_crawl(
                 )
                 page = await make_page(context, token_store)
 
-            _register_nav_listener(page, base_domain)
+            # Create signal object for unexpected navigation
+            # Will be updated per-page before each extract() call
+            unexpected_nav_signal = {"url": None, "base_url": None}
+            _register_nav_listener(page, base_domain, unexpected_nav_signal)
 
             # Request tracking
             pending_requests: set[str]      = set()
@@ -545,7 +586,7 @@ async def run_crawl(
             # browser is passed in already on authenticated landing page.
             start_url = page.url
             try:
-                start_canonical = normalize(start_url)
+                start_canonical = url_normalizer(start_url)
             except ValueError:
                 start_canonical = "/"
 
@@ -568,7 +609,7 @@ async def run_crawl(
 
                 # Resolve canonical
                 try:
-                    canonical = item.canonical or normalize(item.url or page.url)
+                    canonical = item.canonical or url_normalizer(item.url or page.url)
                 except ValueError:
                     canonical = item.url or page.url
 
@@ -593,7 +634,7 @@ async def run_crawl(
 
                 # Re-check after navigation — JS routes may resolve differently
                 try:
-                    actual_canonical = normalize(page.url)
+                    actual_canonical = url_normalizer(page.url)
                 except ValueError:
                     actual_canonical = page.url
 
@@ -613,14 +654,24 @@ async def run_crawl(
                 collector = TokenCollector()
 
                 # ── 7b. nav_extractor ─────────────────────────────────────────
+                # Create shared signal for unexpected navigation detection
+                # Updated by crawl_engine's listener, checked by nav_extractor
+                unexpected_nav_signal["url"] = None
+                unexpected_nav_signal["base_url"] = page.url
+
+                
                 extraction = None
                 try:
                     extraction = await nav_extractor.extract(
-                        page           = page,
-                        base_domain    = base_domain,
-                        url_normalizer = normalize,
-                        engine_queue   = queue,
-                        collector      = collector,
+                        page                   = page,
+                        base_domain            = base_domain,
+                        url_normalizer         = url_normalizer,
+                        engine_queue           = queue,
+                        collector              = collector,
+                        visited_routes         = visited,          
+                        queued_routes          = queued_canonicals,
+                        unexpected_nav_signal  = unexpected_nav_signal,
+                        exhaustive_mode        = exhaustive_mode, 
                     )
                 except Exception as exc:
                     logger.error(
@@ -702,6 +753,9 @@ async def run_crawl(
                             locator = page.locator(trigger.selector).first
                             if not await locator.is_visible(timeout=1_000):
                                 continue
+
+                            url_before = page.url
+
                             await locator.click()
                             try:
                                 await page.wait_for_load_state(
@@ -709,6 +763,20 @@ async def run_crawl(
                                 )
                             except Exception:
                                 await page.wait_for_timeout(400)
+
+                            # ← Guard: if click navigated away, go back and skip
+                            if page.url != url_before:
+                                logger.debug(
+                                    "[CRAWL_ENGINE] Content trigger '%s' navigated to %s — going back",
+                                    trigger.label, page.url,
+                                )
+                                try:
+                                    await page.go_back()
+                                    await page.wait_for_load_state("networkidle", timeout=10_000)
+                                    await page.wait_for_timeout(1_000)
+                                except Exception:
+                                    pass
+                                continue  # ← skip re-extraction for this trigger
 
                             new_content = await content_extractor.extract_after_trigger(page)
                             content = content_extractor.merge(content, new_content)

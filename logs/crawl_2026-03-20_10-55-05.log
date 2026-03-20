@@ -1,0 +1,720 @@
+10:55:05 | INFO     | root | Log file: /Users/Admin/Desktop/Scraper/logs/crawl_2026-03-20_10-55-05.log
+10:55:13 | DEBUG    | browser | 🌐 New stealth page created with token interception attached
+10:55:13 | INFO     | login_logic | 🌐 [headless] Opening https://xebit.ai...
+10:55:18 | INFO     | login_logic | 🔍 Universal login heuristic starting...
+10:55:18 | INFO     | login_logic | 📧 Email field found: input[type='email']
+10:55:18 | INFO     | login_logic | 📧 Filled: akarshit@ulai.in
+10:55:18 | INFO     | login_logic | 🔑 Password filled
+10:55:19 | INFO     | login_logic | 🚀 Login submitted — waiting for network idle...
+10:55:19 | INFO     | browser | 🎯 Body token intercepted: accessToken
+10:55:24 | INFO     | login_logic | 💿 Edge storage harvested — sessionStorage: 0 keys | IDBs: 0
+10:55:24 | INFO     | database | 💾 Login info saved: https://xebit.ai
+10:55:25 | INFO     | login_logic | 💾 Snapshot saved | URL: https://xebit.ai/dashboard/agents | Cookies: 1 | Tokens: ['body_data_accessToken']
+10:55:25 | INFO     | login_logic | 🎉 [headless] Login successful — handing off to crawl engine
+10:55:25 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Crawl starting for site: xebit (exhaustive_mode=False)
+10:55:25 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] URL normalization mode: strict
+10:55:26 | DEBUG    | database | [DB] site_map updated: xebit — ['crawl_status', 'last_crawled_at', 'pages']
+10:55:26 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Session verified on https://xebit.ai/dashboard/agents
+10:55:26 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] BFS seeded from https://xebit.ai/dashboard/agents
+10:55:26 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [1] /dashboard/agents
+10:55:27 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:55:28 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:55:28 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/agents
+10:55:29 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 12 elements (root='page')
+10:55:29 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 12 elements to LLM (filtered 0 already-seen)
+10:55:29 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 12 elements on https://xebit.ai/dashboard/agents (depth=0)
+10:55:40 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #1] https://xebit.ai/dashboard/agents | in=1941 (cached=0) out=879 | call=$0.004366 | session_total=$0.0044 (1 calls)
+10:55:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [0] expandable     button:has-text("Create Agent")  'Create Agent'  // Classified as expandable because 'Create' button at page level typically opens a modal or form — not nav_link because it is not inside a 'Select' or 'Choose' modal.
+10:55:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [3] nav_link       p:has-text("Train Agents")  'Train Agents'  // Classified as nav_link because label matches a known route but is not in already discovered routes — not action because it leads to a new route.
+10:55:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [4] nav_link       p:has-text("Configuration")  'Configuration'  // Classified as nav_link because label matches a known route not in already discovered routes — not action because it navigates.
+10:55:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [5] nav_link       tr:has-text("Xebit's Demo Agent")  'Xebit's Demo Agent'  // Classified as nav_link because it is the first table row with this label — not action because of the table row sampling rule.
+10:55:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [9] nav_link       p:has-text("Demo History")  'Demo History'  // Classified as nav_link because label matches a known route not in already discovered routes — not action because it navigates.
+10:55:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [10] nav_link       p:has-text("Analytics")  'Analytics'  // Classified as nav_link because label matches a known route not in already discovered routes — not action because it navigates.
+10:55:40 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/agents → 6 actionable elements (5 nav_link, 1 expandable, 0 external) | close_trigger: none
+10:55:40 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 6 candidates
+10:55:40 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Create Agent' via get_by_role(button)
+10:55:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Create Agent' → overlay_opened
+10:55:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Overlay root found: '[role="dialog"]'
+10:55:42 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 2 elements (root='[role="dialog"]')
+10:55:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 2 elements to LLM (filtered 0 already-seen)
+10:55:42 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 2 elements on https://xebit.ai/dashboard/agents (depth=1)
+10:55:45 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #2] https://xebit.ai/dashboard/agents | in=1816 (cached=0) out=167 | call=$0.001987 | session_total=$0.0064 (2 calls)
+10:55:45 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [0] nav_link       button:has-text("Website Demo Agent")  'Website Demo Agent'  // Classified as nav_link because it is a button inside a modal labeled as an option in a 'Select' flow — not action because it is not a data operation.
+10:55:45 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [1] nav_link       button:has-text("Presentation Agent")  'Presentation Agent'  // Classified as nav_link because it is a button inside a modal labeled as an option in a 'Select' flow — not action because it is not a data operation.
+10:55:45 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/agents → 2 actionable elements (2 nav_link, 0 expandable, 0 external) | close_trigger: none
+10:55:45 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Overlay opened by 'Create Agent' (root: '[role="dialog"]') — 2 candidates, close_trigger: none
+10:55:45 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Website Demo Agent' has no href — clicking to discover route
+10:55:45 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Selector 'button:has-text("Website Demo Agent")' resolved to wrong element (expected 'Website Demo Agent', got 'Website Demo AgentCreate an agent to demonstrate website fea') — trying fallback
+10:55:45 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Website Demo Agent' via get_by_text
+10:55:45 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/createagents?type=website-demo
+10:55:45 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/createagents?type=website-demo
+10:55:47 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/createagents?type=website-demo
+10:55:47 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Website Demo Agent' → navigated
+10:55:47 | DEBUG    | crawler.url_normalizer | [URL_NORMALIZER] Heuristic mode active
+10:55:47 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Navigation to https://xebit.ai/dashboard/createagents?type=website-demo — restoring state
+10:55:47 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:55:51 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 1 overlay level(s)
+10:55:51 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Presentation Agent' has no href — clicking to discover route
+10:55:52 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Selector 'button:has-text("Presentation Agent")' resolved to wrong element (expected 'Presentation Agent', got 'Presentation AgentCreate an agent to deliver slide decks, ma') — trying fallback
+10:55:52 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Presentation Agent' via get_by_text
+10:55:52 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/createagents?type=presentation
+10:55:52 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/createagents?type=presentation
+10:55:54 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/createagents?type=presentation
+10:55:54 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Presentation Agent' → navigated
+10:55:54 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Skipping duplicate canonical route: /dashboard/createagents
+10:55:54 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:55:56 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 1 overlay level(s)
+10:55:56 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Overlay 'Create Agent' exhausted — closing
+10:55:57 | WARNING  | crawler.nav_extractor | [NAV_EXTRACTOR] Could not close overlay: [role="dialog"]
+10:55:57 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Overlay close failed — reloading base page to clear state
+10:55:57 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:55:59 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Train Agents' has no href — clicking to discover route
+10:56:02 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/train
+10:56:02 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/train
+10:56:03 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/train
+10:56:03 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Train Agents' → navigated
+10:56:03 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Navigation to https://xebit.ai/dashboard/train — restoring state
+10:56:04 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:56:06 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+10:56:06 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Configuration' has no href — clicking to discover route
+10:56:06 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/configuration
+10:56:06 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/configuration
+10:56:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/configuration
+10:56:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Configuration' → navigated
+10:56:07 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Navigation to https://xebit.ai/dashboard/configuration — restoring state
+10:56:07 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:56:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+10:56:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Xebit's Demo Agent' has no href — clicking to discover route
+10:56:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Selector 'tr:has-text("Xebit's Demo Agent")' resolved to wrong element (expected 'Xebit's Demo Agent', got 'Xebit's Demo AgentDemo294akarshit@gmail.comCoral12/3/2026') — trying fallback
+10:56:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Xebit's Demo Agent' via get_by_text
+10:56:10 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+10:56:10 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+10:56:11 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+10:56:11 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Xebit's Demo Agent' → navigated
+10:56:11 | DEBUG    | crawler.url_normalizer | [URL_NORMALIZER] Segment '6992a49338db16ee11548669' → {id}  (mongo-id)
+10:56:11 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Navigation to https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 — restoring state
+10:56:11 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:56:13 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+10:56:13 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Demo History' has no href — clicking to discover route
+10:56:14 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory
+10:56:14 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/demohistory
+10:56:15 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/demohistory
+10:56:15 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Demo History' → navigated
+10:56:15 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Navigation to https://xebit.ai/dashboard/demohistory — restoring state
+10:56:15 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:56:17 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+10:56:17 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Analytics' has no href — clicking to discover route
+10:56:17 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/analytics
+10:56:17 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/analytics
+10:56:19 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/analytics
+10:56:19 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Analytics' → navigated
+10:56:19 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Navigation to https://xebit.ai/dashboard/analytics — restoring state
+10:56:19 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:56:21 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+10:56:21 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+10:56:21 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/agents (mode: sampling) — 6 elements (6 nav_link, 0 expandable, 0 external) | 0 content_triggers | 8 labels clicked
+10:56:21 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 12 elements (root='page')
+10:56:21 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/agents
+10:56:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+10:56:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 6 items found
+10:56:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 0 items found
+10:56:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+10:56:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 1 items found
+10:56:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 3 items found
+10:56:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+10:56:22 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=6, metrics=0, charts=0, forms=1, actions=3, breadcrumb=0, interactive=12, empty=no
+10:56:22 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/agents
+10:56:23 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #1] https://xebit.ai/dashboard/agents | in=123 (cached=0) out=22 | call=$0.000169 | session_total=$0.0002 (1 calls, 123 in, 22 out tokens)
+10:56:23 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/agents → This page lists agents with details, allows searching, and provides actions to create, edit, or delete agents.
+10:56:24 | DEBUG    | database | [DB] Page appended: /dashboard/agents
+10:56:24 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/agents (calls=3, cost=$0.006522)
+10:56:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/agents | calls=3 | cost=$0.006522
+10:56:24 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/agents | nav:6 | This page lists agents with details, allows searching, and p...
+10:56:24 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [2] /dashboard/createagents
+10:56:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='button:has-text("Create Agent")' label='Create Agent' found 1 element(s)
+10:56:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+10:56:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'flex', 'visibility': 'visible', 'opacity': '1', 'width': 153.5, 'height': 40, 'top': 48, 'left': 1718.5, 'hasOffsetParent': True, 'innerHTML': '<span class="chakra-button__icon css-1wh2kri"><svg stroke="currentColor" fill="none" stroke-width="2'}
+10:56:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+10:56:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Dialog detected after clicking 'Create Agent'
+10:56:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Overlay opened during click_path step 'Create Agent' — waiting for networkidle
+10:56:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='button:has-text("Website Demo Agent")' label='Website Demo Agent' found 1 element(s)
+10:56:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=1 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+10:56:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'block', 'visibility': 'visible', 'opacity': '1', 'width': 464, 'height': 111.5, 'top': 452, 'left': 728, 'hasOffsetParent': True, 'innerHTML': '<div class="chakra-stack css-9l0bz"><div class="icon-box css-j4pde7"><svg stroke="currentColor" fill'}
+10:56:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+10:56:28 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/createagents?type=website-demo
+10:56:28 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/agents → https://xebit.ai/dashboard/createagents?type=website-demo
+10:56:31 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:56:31 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/createagents?type=website-demo
+10:56:31 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 25 elements (root='page')
+10:56:31 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 25 elements to LLM (filtered 0 already-seen)
+10:56:31 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 25 elements on https://xebit.ai/dashboard/createagents?type=website-demo (depth=0)
+10:56:48 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #3] https://xebit.ai/dashboard/createagents?type=website-demo | in=2152 (cached=0) out=1839 | call=$0.007606 | session_total=$0.0140 (3 calls)
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [2] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [6] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [10] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [13] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [16] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [18] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [20] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [22] expandable     button[aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not nav_link because it does not navigate.
+10:56:48 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/createagents?type=website-demo → 8 actionable elements (0 nav_link, 8 expandable, 0 external) | close_trigger: none
+10:56:48 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 8 candidates
+10:56:48 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Expand' via get_by_role(button)
+10:56:50 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Expand' → content_changed
+10:56:50 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Expand' — queued for re-extraction
+10:56:50 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Purged 7 queued element(s) with label 'Expand' after content_changed
+10:56:50 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+10:56:50 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/createagents?type=website-demo (mode: sampling) — 0 elements (0 nav_link, 0 expandable, 0 external) | 1 content_triggers | 1 labels clicked
+10:56:51 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 26 elements (root='page')
+10:56:51 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/createagents?type=website-demo
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 6 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 4 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+10:56:51 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=0, metrics=6, charts=0, forms=2, actions=4, breadcrumb=0, interactive=20, empty=no
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 6 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+10:56:51 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 4 items found
+10:56:51 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Expand'
+10:56:51 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/createagents?type=website-demo
+10:56:53 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #2] https://xebit.ai/dashboard/createagents?type=website-demo | in=126 (cached=0) out=24 | call=$0.000178 | session_total=$0.0003 (2 calls, 249 in, 46 out tokens)
+10:56:53 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/createagents?type=website-demo → The demo_frontend page configures agent name and behavior, displays key metrics, and allows training control and view adjustments.
+10:56:53 | DEBUG    | database | [DB] Page appended: /dashboard/createagents
+10:56:53 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/createagents (calls=2, cost=$0.007784)
+10:56:53 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/createagents | calls=2 | cost=$0.007784
+10:56:54 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/createagents | nav:0 | The demo_frontend page configures agent name and behavior, d...
+10:56:54 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [3] /dashboard/train
+10:56:54 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Need to be on https://xebit.ai/dashboard/agents first
+10:56:54 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:56:54 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/createagents?type=website-demo → https://xebit.ai/dashboard/agents
+10:56:54 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:56:54 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/createagents?type=website-demo → https://xebit.ai/dashboard/agents
+10:56:55 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:56:55 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='p:has-text("Train Agents")' label='Train Agents' found 1 element(s)
+10:56:55 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+10:56:55 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'block', 'visibility': 'visible', 'opacity': '1', 'width': 90.5, 'height': 24, 'top': 159, 'left': 60, 'hasOffsetParent': True, 'innerHTML': 'Train Agents'}
+10:56:55 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+10:56:55 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/train
+10:56:55 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/createagents?type=website-demo → https://xebit.ai/dashboard/train
+10:56:58 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:56:58 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/train
+10:56:58 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 11 elements (root='page')
+10:56:58 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 11 elements to LLM (filtered 0 already-seen)
+10:56:58 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 11 elements on https://xebit.ai/dashboard/train (depth=0)
+10:57:05 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #4] https://xebit.ai/dashboard/train | in=1980 (cached=1024) out=858 | call=$0.003715 | session_total=$0.0177 (4 calls)
+10:57:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [9] expandable     button[aria-label="Show password"]  'Show password'  // Classified as expandable because 'Show password' toggles the visibility of the password input — not action because it expands/reveals inline content.
+10:57:05 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/train → 1 actionable elements (0 nav_link, 1 expandable, 0 external) | close_trigger: none
+10:57:05 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 1 candidates
+10:57:05 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Show password' via get_by_role(button)
+10:57:08 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Show password' → nothing
+10:57:08 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+10:57:08 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/train (mode: sampling) — 0 elements (0 nav_link, 0 expandable, 0 external) | 0 content_triggers | 1 labels clicked
+10:57:08 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 11 elements (root='page')
+10:57:08 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/train
+10:57:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+10:57:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+10:57:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 0 items found
+10:57:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+10:57:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 4 items found
+10:57:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 3 items found
+10:57:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+10:57:08 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=0, metrics=0, charts=0, forms=4, actions=3, breadcrumb=0, interactive=11, empty=no
+10:57:08 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/train
+10:57:09 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #3] https://xebit.ai/dashboard/train | in=114 (cached=0) out=21 | call=$0.000158 | session_total=$0.0005 (3 calls, 363 in, 67 out tokens)
+10:57:09 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/train → This page allows selecting an agent, entering dashboard URL and login credentials, hiding password, and starting training.
+10:57:10 | DEBUG    | database | [DB] Page appended: /dashboard/train
+10:57:10 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/train (calls=2, cost=$0.003874)
+10:57:10 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/train | calls=2 | cost=$0.003874
+10:57:10 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/train | nav:0 | This page allows selecting an agent, entering dashboard URL ...
+10:57:10 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [4] /dashboard/configuration
+10:57:10 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Need to be on https://xebit.ai/dashboard/agents first
+10:57:10 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:57:10 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/train → https://xebit.ai/dashboard/agents
+10:57:11 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:57:11 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/train → https://xebit.ai/dashboard/agents
+10:57:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:57:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='p:has-text("Configuration")' label='Configuration' found 1 element(s)
+10:57:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+10:57:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'block', 'visibility': 'visible', 'opacity': '1', 'width': 98.484375, 'height': 24, 'top': 211, 'left': 60, 'hasOffsetParent': True, 'innerHTML': 'Configuration'}
+10:57:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+10:57:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/configuration
+10:57:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/train → https://xebit.ai/dashboard/configuration
+10:57:14 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:57:14 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/configuration
+10:57:15 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 8 elements (root='page')
+10:57:15 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 8 elements to LLM (filtered 0 already-seen)
+10:57:15 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 8 elements on https://xebit.ai/dashboard/configuration (depth=0)
+10:57:22 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #5] https://xebit.ai/dashboard/configuration | in=1931 (cached=1024) out=603 | call=$0.002860 | session_total=$0.0205 (5 calls)
+10:57:22 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/configuration → 0 actionable elements (0 nav_link, 0 expandable, 0 external) | close_trigger: none
+10:57:22 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] LLM found nothing actionable for https://xebit.ai/dashboard/configuration — skipping rules fallback
+10:57:22 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 0 candidates
+10:57:22 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+10:57:22 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/configuration (mode: sampling) — 0 elements (0 nav_link, 0 expandable, 0 external) | 0 content_triggers | 0 labels clicked
+10:57:22 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 8 elements (root='page')
+10:57:22 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/configuration
+10:57:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+10:57:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 3 items found
+10:57:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 0 items found
+10:57:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+10:57:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 0 items found
+10:57:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 2 items found
+10:57:22 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+10:57:22 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=3, metrics=0, charts=0, forms=0, actions=2, breadcrumb=0, interactive=8, empty=no
+10:57:22 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/configuration
+10:57:23 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #4] https://xebit.ai/dashboard/configuration | in=106 (cached=0) out=19 | call=$0.000146 | session_total=$0.0007 (4 calls, 469 in, 86 out tokens)
+10:57:23 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/configuration → The demo_frontend page displays agent names and emails with options to edit or delete their configurations.
+10:57:24 | DEBUG    | database | [DB] Page appended: /dashboard/configuration
+10:57:24 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/configuration (calls=2, cost=$0.003006)
+10:57:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/configuration | calls=2 | cost=$0.003006
+10:57:24 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/configuration | nav:0 | The demo_frontend page displays agent names and emails with ...
+10:57:24 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [5] /dashboard/editagents/{id}
+10:57:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Need to be on https://xebit.ai/dashboard/agents first
+10:57:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:57:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/configuration → https://xebit.ai/dashboard/agents
+10:57:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:57:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/configuration → https://xebit.ai/dashboard/agents
+10:57:26 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:57:26 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='tr:has-text("Xebit's Demo Agent")' label='Xebit's Demo Agent' found 1 element(s)
+10:57:26 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+10:57:26 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'table-row', 'visibility': 'visible', 'opacity': '1', 'width': 1572, 'height': 65, 'top': 236.5, 'left': 299, 'hasOffsetParent': True, 'innerHTML': '<td class="css-n90qo1">Xebit\'s Demo Agent</td><td class="css-wxrlk7"><span class="chakra-badge css-x'}
+10:57:26 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+10:57:26 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+10:57:26 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/configuration → https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+10:57:28 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+10:57:28 | DEBUG    | crawler.url_normalizer | [URL_NORMALIZER] Segment '6992a49338db16ee11548669' → {id}  (mongo-id)
+10:57:28 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+10:57:29 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 50 elements (root='page')
+10:57:29 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 50 elements to LLM (filtered 0 already-seen)
+10:57:29 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 50 elements on https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 (depth=0)
+10:58:05 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #6] https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 | in=2555 (cached=1024) out=3671 | call=$0.013177 | session_total=$0.0337 (6 calls)
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [4] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [6] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [10] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [12] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [15] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [17] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [19] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [21] expandable     [aria-label="Expand"]  'Expand'  // Classified as expandable because 'Expand' toggles inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [23] expandable     button:has-text("Expand All")  'Expand All'  // Classified as expandable because 'Expand All' toggles all sections open — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [26] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [28] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [30] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [32] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [37] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [41] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [43] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [45] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [47] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [48] expandable     [aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' expands/collapses inline content — not action because it does not perform a data operation.
+10:58:05 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → 19 actionable elements (0 nav_link, 19 expandable, 0 external) | close_trigger: none
+10:58:05 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 19 candidates
+10:58:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Expand' → content_changed
+10:58:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Expand' — queued for re-extraction
+10:58:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Purged 7 queued element(s) with label 'Expand' after content_changed
+10:58:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Expand All' via get_by_role(button)
+10:58:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Expand All' → dom_expanded
+10:58:10 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 51 elements (root='page')
+10:58:10 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 44 elements to LLM (filtered 7 already-seen)
+10:58:10 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 44 elements on https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 (depth=0)
+10:58:40 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #7] https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 | in=2493 (cached=1024) out=3204 | call=$0.011633 | session_total=$0.0453 (7 calls)
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [0] nav_link       button[aria-label="Go back"]  'Go back'  // Classified as nav_link because 'Go back' is a navigation action returning to a previous route — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [5] expandable     p:has-text("Voice Settings")  'Voice Settings'  // Classified as expandable because section headers like 'Voice Settings' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [6] expandable     p:has-text("Coral")  'Coral'  // Classified as expandable because 'Coral' is likely a tab or selectable option within a settings section — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [9] expandable     p:has-text("Speech Settings")  'Speech Settings'  // Classified as expandable because section headers like 'Speech Settings' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [11] expandable     p:has-text("Meeting Settings")  'Meeting Settings'  // Classified as expandable because section headers like 'Meeting Settings' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [12] expandable     p:has-text("Dynamic Variables")  'Dynamic Variables'  // Classified as expandable because section headers like 'Dynamic Variables' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [13] expandable     p:has-text("Route Settings")  'Route Settings'  // Classified as expandable because section headers like 'Route Settings' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [14] expandable     p:has-text("Discovery Questions")  'Discovery Questions'  // Classified as expandable because section headers like 'Discovery Questions' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [15] expandable     p:has-text("Knowledge Base")  'Knowledge Base'  // Classified as expandable because section headers like 'Knowledge Base' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [16] expandable     p:has-text("Analysis Parameters")  'Analysis Parameters'  // Classified as expandable because section headers like 'Analysis Parameters' typically expand/collapse content — not nav_link because it does not navigate.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [20] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [22] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [24] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [26] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [28] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [30] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [32] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [34] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [41] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [42] expandable     button[aria-label="Toggle details"]  'Toggle details'  // Classified as expandable because 'Toggle details' reveals or hides inline content — not action because it does not perform a data operation.
+10:58:40 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → 20 actionable elements (1 nav_link, 19 expandable, 0 external) | close_trigger: none
+10:58:40 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] DOM expanded by 'Expand All' — 20 new elements
+10:58:40 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Go back' has no href — clicking to discover route
+10:58:41 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Go back' via get_by_role(button)
+10:58:41 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+10:58:41 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → https://xebit.ai/dashboard/agents
+10:58:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → https://xebit.ai/dashboard/agents
+10:58:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Go back' → navigated
+10:58:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Skipping globally known route: /dashboard/agents (visited=True, queued=True)
+10:58:42 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+10:58:44 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+10:58:47 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Voice Settings' → content_changed
+10:58:47 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Voice Settings' — queued for re-extraction
+10:58:48 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Coral' → overlay_opened
+10:58:48 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Overlay root found: '[role="dialog"]'
+10:58:49 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 14 elements (root='[role="dialog"]')
+10:58:49 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 14 elements to LLM (filtered 0 already-seen)
+10:58:49 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 14 elements on https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 (depth=1)
+10:58:56 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #8] https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 | in=2032 (cached=1024) out=1096 | call=$0.004518 | session_total=$0.0499 (8 calls)
+10:58:56 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [1] expandable     button[role="tab"]:has-text("OpenAI")  'OpenAI'  // Classified as expandable because it is a tab switcher (role=tab) inside a modal — not nav_link because tabs do not navigate to new routes.
+10:58:56 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [2] expandable     select:has-text("GenderMaleFemaleNeutral")  'GenderMaleFemaleNeutral'  // Classified as expandable because select inputs expand to show options — not nav_link because selects do not navigate.
+10:58:56 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [3] expandable     select:has-text("AccentAmericanBritishStandardIndianMexicanPeninsularEn-Ameri")  'AccentAmericanBritishStandardIndianMexicanPeninsularEn-Ameri'  // Classified as expandable because select inputs expand to show options — not nav_link because selects do not navigate.
+10:58:56 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [4] expandable     select:has-text("LanguageEnglishHindiItalianSpanish")  'LanguageEnglishHindiItalianSpanish'  // Classified as expandable because select inputs expand to show options — not nav_link because selects do not navigate.
+10:58:56 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [6] nav_link       tr:has-text("Alloy")  'Alloy'  // Classified as nav_link because it is the first table row with label 'Alloy' in a modal, following the table row sampling rule — not action because it is not a duplicate.
+10:58:56 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → 5 actionable elements (1 nav_link, 4 expandable, 0 external) | close_trigger: none
+10:58:56 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Overlay opened by 'Coral' (root: '[role="dialog"]') — 5 candidates, close_trigger: none
+10:58:58 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'OpenAI' → nothing
+10:59:00 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'GenderMaleFemaleNeutral' → nothing
+10:59:02 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'AccentAmericanBritishStandardIndianMexicanPeninsularEn-Ameri' → nothing
+10:59:03 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'LanguageEnglishHindiItalianSpanish' → nothing
+10:59:03 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Alloy' has no href — clicking to discover route
+10:59:03 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Selector 'tr:has-text("Alloy")' resolved to wrong element (expected 'Alloy', got 'AlloyAmericanEnglishVersatile&Balanced') — trying fallback
+10:59:03 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Alloy' via get_by_text
+10:59:06 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Alloy' → overlay_closed
+10:59:06 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Overlay closed by click on 'Alloy'
+10:59:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Speech Settings' → content_changed
+10:59:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Speech Settings' — queued for re-extraction
+10:59:11 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Meeting Settings' → content_changed
+10:59:11 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Meeting Settings' — queued for re-extraction
+10:59:14 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Dynamic Variables' → content_changed
+10:59:14 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Dynamic Variables' — queued for re-extraction
+10:59:16 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Route Settings' → content_changed
+10:59:16 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Route Settings' — queued for re-extraction
+10:59:19 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Discovery Questions' → content_changed
+10:59:19 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Discovery Questions' — queued for re-extraction
+10:59:21 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Knowledge Base' → content_changed
+10:59:21 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Knowledge Base' — queued for re-extraction
+10:59:23 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Analysis Parameters' → content_changed
+10:59:23 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Analysis Parameters' — queued for re-extraction
+10:59:23 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Toggle details' via get_by_role(button)
+10:59:26 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Toggle details' → dom_expanded
+10:59:26 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 69 elements (root='page')
+10:59:26 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 49 elements to LLM (filtered 20 already-seen)
+10:59:26 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 49 elements on https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 (depth=0)
+11:00:00 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #9] https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 | in=2621 (cached=1024) out=3618 | call=$0.013060 | session_total=$0.0629 (9 calls)
+11:00:00 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → 0 actionable elements (0 nav_link, 0 expandable, 0 external) | close_trigger: none
+11:00:00 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] LLM found nothing actionable for https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 — skipping rules fallback
+11:00:00 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] DOM expanded by 'Toggle details' — 0 new elements
+11:00:00 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Toggle details' via get_by_role(button)
+11:00:02 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Toggle details' → content_changed
+11:00:02 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Toggle details' — queued for re-extraction
+11:00:02 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Purged 18 queued element(s) with label 'Toggle details' after content_changed
+11:00:02 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+11:00:02 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 (mode: sampling) — 0 elements (0 nav_link, 0 expandable, 0 external) | 10 content_triggers | 18 labels clicked
+11:00:03 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 69 elements (root='page')
+11:00:03 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+11:00:03 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:03 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:03 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:03 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:03 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 3 items found
+11:00:04 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 22 items found
+11:00:04 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+11:00:04 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=0, metrics=28, charts=0, forms=3, actions=22, breadcrumb=0, interactive=44, empty=no
+11:00:04 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:04 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:04 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:04 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:04 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 3 items found
+11:00:05 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 23 items found
+11:00:05 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] Merge added 1 new content items
+11:00:05 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Voice Settings'
+11:00:05 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:05 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:05 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:05 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:05 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 3 items found
+11:00:06 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 23 items found
+11:00:06 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Speech Settings'
+11:00:06 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:06 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:06 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:06 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:07 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 3 items found
+11:00:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 23 items found
+11:00:08 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Meeting Settings'
+11:00:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:08 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+11:00:09 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 23 items found
+11:00:09 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Dynamic Variables'
+11:00:09 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:09 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:09 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:09 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:09 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+11:00:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 22 items found
+11:00:10 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Route Settings'
+11:00:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:11 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:11 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:11 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+11:00:12 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 19 items found
+11:00:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Discovery Questions'
+11:00:12 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:12 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:12 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:12 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:12 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+11:00:13 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 18 items found
+11:00:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Knowledge Base'
+11:00:13 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:13 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:13 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:13 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:13 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+11:00:14 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 14 items found
+11:00:14 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Analysis Parameters'
+11:00:14 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:00:14 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:00:14 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 28 items found
+11:00:14 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:00:14 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 2 items found
+11:00:15 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 11 items found
+11:00:15 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Toggle details'
+11:00:15 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669
+11:00:16 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #5] https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 | in=131 (cached=0) out=24 | call=$0.000182 | session_total=$0.0008 (5 calls, 600 in, 110 out tokens)
+11:00:16 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → This page configures demo frontend settings, including agent details, metrics, and controls to start, save, or cancel.
+11:00:18 | DEBUG    | database | [DB] Page appended: /dashboard/editagents/{id}
+11:00:18 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/editagents/{id} (calls=5, cost=$0.042570)
+11:00:18 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/editagents/{id} | calls=5 | cost=$0.042570
+11:00:18 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/editagents/{id} | nav:0 | This page configures demo frontend settings, including agent...
+11:00:18 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [6] /dashboard/demohistory
+11:00:18 | DEBUG    | crawler.url_normalizer | [URL_NORMALIZER] Segment '6992a49338db16ee11548669' → {id}  (mongo-id)
+11:00:18 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Need to be on https://xebit.ai/dashboard/agents first
+11:00:19 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+11:00:19 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → https://xebit.ai/dashboard/agents
+11:00:19 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+11:00:19 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → https://xebit.ai/dashboard/agents
+11:00:20 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+11:00:20 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='p:has-text("Demo History")' label='Demo History' found 1 element(s)
+11:00:20 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+11:00:20 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'block', 'visibility': 'visible', 'opacity': '1', 'width': 99.0234375, 'height': 24, 'top': 263, 'left': 60, 'hasOffsetParent': True, 'innerHTML': 'Demo History'}
+11:00:20 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+11:00:20 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory
+11:00:20 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/editagents/6992a49338db16ee11548669 → https://xebit.ai/dashboard/demohistory
+11:00:23 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+11:00:23 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/demohistory
+11:00:23 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 41 elements (root='page')
+11:00:23 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 41 elements to LLM (filtered 0 already-seen)
+11:00:23 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 41 elements on https://xebit.ai/dashboard/demohistory (depth=0)
+11:01:05 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #10] https://xebit.ai/dashboard/demohistory | in=2873 (cached=1024) out=3246 | call=$0.012071 | session_total=$0.0750 (10 calls)
+11:01:05 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [2] nav_link       tr:has-text("Xebit's Demo Agent")  'Xebit's Demo Agent'  // Classified as nav_link because it is the first table row with label 'Xebit's Demo Agent' — not action because only the first row is nav_link per table row sampling rule.
+11:01:05 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/demohistory → 1 actionable elements (1 nav_link, 0 expandable, 0 external) | close_trigger: none
+11:01:05 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 1 candidates
+11:01:05 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Xebit's Demo Agent' has no href — clicking to discover route
+11:01:05 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Selector 'tr:has-text("Xebit's Demo Agent")' resolved to wrong element (expected 'Xebit's Demo Agent', got 'Xebit's Demo AgentTesting agent0yk1x25h19 Mar, 07:38 pm2m 31') — trying fallback
+11:01:05 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Xebit's Demo Agent' via get_by_text
+11:01:05 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:05 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/demohistory → https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/demohistory → https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:07 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Xebit's Demo Agent' → navigated
+11:01:07 | DEBUG    | crawler.url_normalizer | [URL_NORMALIZER] Segment '69bc03fa9001a63bfe0efa37' → {id}  (mongo-id)
+11:01:07 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Navigation to https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 — restoring state
+11:01:07 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory
+11:01:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+11:01:09 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+11:01:09 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/demohistory (mode: sampling) — 1 elements (1 nav_link, 0 expandable, 0 external) | 0 content_triggers | 1 labels clicked
+11:01:09 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 41 elements (root='page')
+11:01:09 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/demohistory
+11:01:09 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:01:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 8 items found
+11:01:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 13 items found
+11:01:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:01:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 0 items found
+11:01:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 7 items found
+11:01:10 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+11:01:10 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=8, metrics=13, charts=0, forms=0, actions=7, breadcrumb=0, interactive=23, empty=no
+11:01:10 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/demohistory
+11:01:11 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #6] https://xebit.ai/dashboard/demohistory | in=164 (cached=0) out=22 | call=$0.000202 | session_total=$0.0010 (6 calls, 764 in, 132 out tokens)
+11:01:11 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/demohistory → Displays demo session history with agent, title, session ID, date, duration, messages, and pagination controls.
+11:01:11 | DEBUG    | database | [DB] Page appended: /dashboard/demohistory
+11:01:12 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/demohistory (calls=2, cost=$0.012273)
+11:01:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/demohistory | calls=2 | cost=$0.012273
+11:01:12 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/demohistory | nav:1 | Displays demo session history with agent, title, session ID,...
+11:01:12 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [7] /dashboard/analytics
+11:01:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Need to be on https://xebit.ai/dashboard/agents first
+11:01:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+11:01:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/demohistory → https://xebit.ai/dashboard/agents
+11:01:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+11:01:12 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/demohistory → https://xebit.ai/dashboard/agents
+11:01:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+11:01:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='p:has-text("Analytics")' label='Analytics' found 1 element(s)
+11:01:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+11:01:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'block', 'visibility': 'visible', 'opacity': '1', 'width': 65.9609375, 'height': 24, 'top': 315, 'left': 60, 'hasOffsetParent': True, 'innerHTML': 'Analytics'}
+11:01:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+11:01:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/analytics
+11:01:13 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/demohistory → https://xebit.ai/dashboard/analytics
+11:01:16 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+11:01:16 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/analytics
+11:01:16 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 6 elements (root='page')
+11:01:16 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 6 elements to LLM (filtered 0 already-seen)
+11:01:16 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 6 elements on https://xebit.ai/dashboard/analytics (depth=0)
+11:01:21 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #11] https://xebit.ai/dashboard/analytics | in=1907 (cached=1024) out=446 | call=$0.002338 | session_total=$0.0773 (11 calls)
+11:01:21 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/analytics → 0 actionable elements (0 nav_link, 0 expandable, 0 external) | close_trigger: none
+11:01:21 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] LLM found nothing actionable for https://xebit.ai/dashboard/analytics — skipping rules fallback
+11:01:21 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 0 candidates
+11:01:21 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+11:01:21 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/analytics (mode: sampling) — 0 elements (0 nav_link, 0 expandable, 0 external) | 0 content_triggers | 0 labels clicked
+11:01:21 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 6 elements (root='page')
+11:01:21 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/analytics
+11:01:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:01:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 0 items found
+11:01:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 0 items found
+11:01:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:01:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 0 items found
+11:01:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 0 items found
+11:01:21 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+11:01:21 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=0, metrics=0, charts=0, forms=0, actions=0, breadcrumb=0, interactive=6, empty=no
+11:01:21 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/analytics
+11:01:22 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #7] https://xebit.ai/dashboard/analytics | in=85 (cached=0) out=19 | call=$0.000129 | session_total=$0.0012 (7 calls, 849 in, 151 out tokens)
+11:01:22 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/analytics → The demo_frontend page displays a user interface showcasing frontend features and interactive elements for demonstration purposes.
+11:01:23 | DEBUG    | database | [DB] Page appended: /dashboard/analytics
+11:01:23 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/analytics (calls=2, cost=$0.002467)
+11:01:23 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/analytics | calls=2 | cost=$0.002467
+11:01:23 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/analytics | nav:0 | The demo_frontend page displays a user interface showcasing ...
+11:01:23 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] Visiting [8] /dashboard/demohistory/{id}
+11:01:23 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Need to be on https://xebit.ai/dashboard/agents first
+11:01:23 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+11:01:23 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/analytics → https://xebit.ai/dashboard/agents
+11:01:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/agents
+11:01:24 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/analytics → https://xebit.ai/dashboard/agents
+11:01:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+11:01:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='p:has-text("Demo History")' label='Demo History' found 1 element(s)
+11:01:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/agents' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+11:01:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'block', 'visibility': 'visible', 'opacity': '1', 'width': 99.0234375, 'height': 24, 'top': 263, 'left': 60, 'hasOffsetParent': True, 'innerHTML': 'Demo History'}
+11:01:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+11:01:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory
+11:01:25 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/analytics → https://xebit.ai/dashboard/demohistory
+11:01:27 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+11:01:27 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: selector='tr:has-text("Xebit's Demo Agent")' label='Xebit's Demo Agent' found 10 element(s)
+11:01:27 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: page_url='https://xebit.ai/dashboard/demohistory' overlays=0 body_preview='Agents
+
+Train Agents
+
+Configuration
+
+Demo History
+...'
+11:01:27 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] DEBUG: element_state={'display': 'table-row', 'visibility': 'visible', 'opacity': '1', 'width': 1572, 'height': 54.7890625, 'top': 209.5, 'left': 299, 'hasOffsetParent': True, 'innerHTML': '<td class="css-n90qo1">Xebit\'s Demo Agent</td><td class="css-n5cusn">Testing agent</td><td class="cs'}
+11:01:27 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] ✅ Element is visible, clicking now
+11:01:28 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:28 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/analytics → https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:30 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Page stable after 2 iterations
+11:01:30 | DEBUG    | crawler.url_normalizer | [URL_NORMALIZER] Segment '69bc03fa9001a63bfe0efa37' → {id}  (mongo-id)
+11:01:30 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:31 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 9 elements (root='page')
+11:01:31 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Sending 9 elements to LLM (filtered 0 already-seen)
+11:01:31 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] Classifying 9 elements on https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 (depth=0)
+11:01:38 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] 📊 [call #12] https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 | in=1957 (cached=1024) out=673 | call=$0.003105 | session_total=$0.0804 (12 calls)
+11:01:38 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [0] nav_link       [aria-label="Go back"]  'Go back'  // Classified as nav_link because 'Go back' is a unique navigation trigger (aria-label is unique) — not action because it is not a data operation.
+11:01:38 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [2] expandable     button:has-text("Transcript")  'Transcript'  // Classified as expandable because 'Transcript' likely toggles between views or tabs — not nav_link because it does not navigate to a new route.
+11:01:38 | DEBUG    | crawler.llm_classifier | [LLM_CLASSIFIER] [3] expandable     button:has-text("Analysis")  'Analysis'  // Classified as expandable because 'Analysis' likely toggles between views or tabs — not nav_link because it does not navigate to a new route.
+11:01:38 | INFO     | crawler.llm_classifier | [LLM_CLASSIFIER] ✅ https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 → 3 actionable elements (1 nav_link, 2 expandable, 0 external) | close_trigger: none
+11:01:38 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Base level seeded — 3 candidates
+11:01:38 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] nav_link 'Go back' has no href — clicking to discover route
+11:01:38 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory
+11:01:38 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Unexpected navigation signaled to nav_extractor: https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 → https://xebit.ai/dashboard/demohistory
+11:01:40 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Late navigation detected (after settle window): https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 → https://xebit.ai/dashboard/demohistory
+11:01:40 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Go back' → navigated
+11:01:40 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Skipping globally known route: /dashboard/demohistory (visited=True, queued=True)
+11:01:40 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Navigation detected → https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] State restored — 0 overlay level(s)
+11:01:42 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Transcript' via get_by_role(button)
+11:01:44 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Transcript' → nothing
+11:01:44 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Resolved 'Analysis' via get_by_role(button)
+11:01:47 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] 'Analysis' → content_changed
+11:01:47 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Content changed by 'Analysis' — queued for re-extraction
+11:01:47 | DEBUG    | crawler.nav_extractor | [NAV_EXTRACTOR] Base level exhausted — done
+11:01:47 | INFO     | crawler.nav_extractor | [NAV_EXTRACTOR] Extraction complete on https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 (mode: sampling) — 0 elements (0 nav_link, 0 expandable, 0 external) | 1 content_triggers | 3 labels clicked
+11:01:47 | INFO     | crawler.dom_cleaner | [DOM_CLEANER] Extracted 9 elements (root='page')
+11:01:47 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Starting extraction on https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 7 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 5 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 0 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 3 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] breadcrumb: 0 items found
+11:01:47 | INFO     | crawler.content_extractor | [CONTENT_EXTRACTOR] Extraction complete — headings=0, tables=7, metrics=5, charts=0, forms=0, actions=3, breadcrumb=0, interactive=9, empty=no
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] headings: 0 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] table_headers: 7 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] metric_cards: 5 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] chart_labels: 0 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] form_fields: 0 items found
+11:01:47 | DEBUG    | crawler.content_extractor | [CONTENT_EXTRACTOR] action_labels: 3 items found
+11:01:47 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] Content re-extracted after trigger 'Analysis'
+11:01:47 | DEBUG    | crawler.llm_analyzer | [LLM_ANALYZER] LLM call starting for https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37
+11:01:48 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] 📊 [call #8] https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 | in=126 (cached=0) out=23 | call=$0.000174 | session_total=$0.0013 (8 calls, 975 in, 174 out tokens)
+11:01:48 | INFO     | crawler.llm_analyzer | [LLM_ANALYZER] ✅ https://xebit.ai/dashboard/demohistory/69bc03fa9001a63bfe0efa37 → The demo_frontend page displays user metrics, a Q&A table, and provides navigation to transcript and analysis features.
+11:01:49 | DEBUG    | database | [DB] Page appended: /dashboard/demohistory/{id}
+11:01:49 | DEBUG    | database | [DB] token_usage appended: xebit / /dashboard/demohistory/{id} (calls=2, cost=$0.003279)
+11:01:49 | DEBUG    | crawler.crawl_engine | [CRAWL_ENGINE] 💰 /dashboard/demohistory/{id} | calls=2 | cost=$0.003279
+11:01:49 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] ✅ /dashboard/demohistory/{id} | nav:0 | The demo_frontend page displays user metrics, a Q&A table, a...
+11:01:49 | DEBUG    | database | [DB] site_map updated: xebit — ['crawl_status', 'last_crawled_at', 'crawl_duration_s', 'total_pages']
+11:01:49 | INFO     | crawler.crawl_engine | [CRAWL_ENGINE] 🎉 Crawl complete — 8 pages | 5 new | 3 updated | 0 missing | 384.52s

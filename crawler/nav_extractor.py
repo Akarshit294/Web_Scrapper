@@ -89,6 +89,7 @@ class OverlayLevel:
     overlay_root_selector: str
     close_trigger:         str | None = None
     explored:              set[str]   = field(default_factory=set)
+    explored_labels:       set[str]   = field(default_factory=set)
     pending:               deque      = field(default_factory=deque)
 
 
@@ -288,12 +289,24 @@ async def _find_overlay_root_selector(page: Page) -> str:
                         if (hasInteractive) {
                             const sel = stableSelector(el);
                             if (sel) return sel;
+                            // Last resort — positional selector, stable within session
+                            const idx = [...document.body.children].indexOf(el) + 1;
+                            return `body > :nth-child(${idx})`;
                         }
                     }
                 }
-                return null;
             }
         """)
+        
+        if selector:
+            logger.debug(
+                "[NAV_EXTRACTOR] Overlay root found: '%s'", selector
+            )
+        else:
+            logger.warning(
+                "[NAV_EXTRACTOR] Overlay root not found — dom_cleaner will return [] for overlay scope"
+            )
+
         return selector or ""
     except Exception:
         return ""
@@ -803,6 +816,29 @@ def _deduplicate(elements: list[NavElement]) -> list[NavElement]:
 
 # ── LLM-path element discovery ────────────────────────────────────────────────
 
+# def _is_obvious_action(element) -> bool:
+#     """
+#     Returns True if element is obviously an action (never nav/expandable).
+#     Rule-based, no LLM needed. Saves tokens by filtering before LLM call.
+#     """
+#     label_lower = element.label.lower()
+    
+#     # Action keywords
+#     action_keywords = {
+#         "delete", "remove", "clear", "edit", "save", "cancel",
+#         "submit", "upload", "copy", "export", "download",
+#         "collapse", "collapse all", "hide", "minimize",
+#     }
+    
+#     if any(kw in label_lower for kw in action_keywords):
+#         return True
+    
+#     # Input fields never navigate
+#     if element.tag in ("input", "textarea", "select"):
+#         return True
+    
+#     return False
+
 async def _get_pending_llm(
     page:                  Page,
     base_domain:           str,
@@ -812,7 +848,10 @@ async def _get_pending_llm(
     already_pending:       set[str],
     collector=None,
     purpose:               str = "",
-) -> tuple[list[PendingElement], str | None]:
+    visited_routes:        set[str] | None = None,  
+    queued_routes:         set[str] | None = None, 
+    already_explored_labels: set[str] | None = None, 
+) -> tuple[list[PendingElement], str | None, bool]:
     """
     Primary discovery path.
     dom_cleaner extracts elements → llm_classifier classifies them.
@@ -825,23 +864,62 @@ async def _get_pending_llm(
         page, root_selector=overlay_root_selector
     )
     if not elements:
-        return [], None
+        return [], None, False
+    
+    # ✅ Filter obvious actions
+    # actionable_elements = [
+    #     el for el in elements 
+    #     if not _is_obvious_action(el)
+    # ]
+    
+    # if not actionable_elements:
+    #     logger.debug(
+    #         "[NAV_EXTRACTOR] All elements pre-filtered as obvious actions"
+    #     )
+    #     return [], None, False
+    
+    already_explored_labels = already_explored_labels or set()
 
-    cr = await llm_classifier.classify(
-        elements    = elements,
-        base_domain = base_domain,
-        page_url    = page.url,
-        depth       = depth,
-        collector   = collector,
-        purpose     = purpose,
+    # ✅ Filter already-seen selectors from actionable_elements (not elements!)
+    fresh_elements = [
+        el for el in elements  # ✅ Use filtered list
+        if el.selector not in already_explored
+        and el.selector not in already_pending
+        and el.label not in already_explored_labels
+    ]
+    
+    if not fresh_elements:
+        logger.debug(
+            "[NAV_EXTRACTOR] All elements already seen — skipping LLM call"
+        )
+        return [], None, False
+
+    logger.debug(
+        "[NAV_EXTRACTOR] Sending %d elements to LLM (filtered %d already-seen)",
+        len(fresh_elements),
+        len(elements) - len(fresh_elements),
     )
 
-    filtered = [
-        p for p in cr.pending
-        if p.selector not in already_explored
-        and p.selector not in already_pending
-    ]
-    return filtered, cr.close_trigger
+    try:
+        cr = await llm_classifier.classify(
+            elements    = fresh_elements,
+            base_domain = base_domain,
+            page_url    = page.url,
+            depth       = depth,
+            collector   = collector,
+            purpose     = purpose,
+            visited_routes  = visited_routes,
+            queued_routes   = queued_routes,
+            explored_labels = already_explored_labels,
+        )
+    except Exception as exc:
+        logger.warning(
+            "[NAV_EXTRACTOR] LLM classify failed: %s — returning ([], None, False)",
+            exc,
+        )
+        return [], None, False
+
+    return cr.pending, cr.close_trigger, True
 
 
 # ── Fallback rule-based element discovery ─────────────────────────────────────
@@ -1083,6 +1161,7 @@ async def _get_pending_rules(
     overlay_root_selector: str,
     already_explored:      set[str],
     already_pending:       set[str],
+    already_explored_labels: set[str] | None = None,
 ) -> list[PendingElement]:
     """
     Legacy rule-based fallback. Mirrors pre-LLM behaviour exactly.
@@ -1093,6 +1172,7 @@ async def _get_pending_rules(
     seen_node_ids: set[int] = set()
     result: list[PendingElement] = []
     root_prefix = f"{overlay_root_selector} " if overlay_root_selector else ""
+    already_explored_labels = already_explored_labels or set()
 
     for css in _CANDIDATE_SELECTORS:
         scoped = f"{root_prefix}{css}"
@@ -1115,6 +1195,9 @@ async def _get_pending_rules(
 
                 label = await _get_label_fb(handle)
                 if not label:
+                    continue
+
+                if label.lower() in {l.lower() for l in already_explored_labels}:
                     continue
 
                 try:
@@ -1167,21 +1250,36 @@ async def _get_pending(
     already_pending:       set[str],
     collector=None,
     purpose:               str = "",
+    visited_routes:        set[str] | None = None,  
+    queued_routes:         set[str] | None = None, 
+    already_explored_labels: set[str] | None = None, 
 ) -> tuple[list[PendingElement], str | None]:
     """
     Single call-site for element discovery used throughout extract().
     Tries the LLM path first; falls back to rules if it returns nothing.
 
-    Returns (pending_elements, close_trigger).
-    close_trigger is always None on the fallback rules path.
+    Returns (pending_elements, close_trigger, llm_ran).
+    llm_ran=True means LLM ran successfully (even if nothing found).
+    llm_ran=False means LLM didn't run (no elements, all filtered, or exception).
     """
-    pending, close_trigger = await _get_pending_llm(
+    pending, close_trigger, llm_ran = await _get_pending_llm(
         page, base_domain, overlay_root_selector,
         depth, already_explored, already_pending,
         collector=collector, purpose=purpose,
+        visited_routes=visited_routes,   
+        queued_routes=queued_routes,     
+        already_explored_labels = already_explored_labels,
     )
     if pending:
         return pending, close_trigger
+    
+    if llm_ran:
+        # LLM ran successfully and found nothing — trust it, don't fall back
+        logger.debug(
+            "[NAV_EXTRACTOR] LLM found nothing actionable for %s — skipping rules fallback",
+            page.url,
+        )
+        return [], close_trigger
 
     logger.warning(
         "[NAV_EXTRACTOR] LLM path returned empty for %s "
@@ -1192,18 +1290,49 @@ async def _get_pending(
     rules_pending = await _get_pending_rules(
         page, base_domain, overlay_root_selector,
         already_explored, already_pending,
+        already_explored_labels = already_explored_labels,
     )
     return rules_pending, None
+
+def _should_skip_sample(
+    descriptor:      PendingElement,
+    already_clicked: set[str],
+    exhaustive_mode: bool,
+) -> bool:
+    """
+    Returns True if this element should be skipped in sampling mode.
+    
+    Sampling heuristic (when exhaustive_mode=False):
+    - If we've already clicked 2+ elements with this exact label → skip
+    - Otherwise → click it
+    
+    In exhaustive mode, always returns False (never skip).
+    """
+    if exhaustive_mode:
+        return False  # Never skip in exhaustive mode
+    
+    # Count how many elements with this label we've already clicked
+    clicks_with_this_label = sum(
+        1 for sel in already_clicked 
+        if descriptor.label in sel  # Rough match — selector contains label
+    )
+    
+    # Skip if we've already clicked 2+ with this label
+    return clicks_with_this_label >= 2
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
 async def extract(
-    page:           Page,
-    base_domain:    str,
-    url_normalizer: Callable,
-    engine_queue:   list,
+    page:                   Page,
+    base_domain:            str,
+    url_normalizer:         Callable,
+    engine_queue:           list,
     collector=None,
+    visited_routes:         set[str] | None = None,  
+    queued_routes:          set[str] | None = None,
+    unexpected_nav_signal:  dict | None = None,
+    exhaustive_mode:        bool = False,  
 ) -> ExtractionResult:
     """
     Extract all interactive nav elements from the current page.
@@ -1218,6 +1347,8 @@ async def extract(
     url_normalizer : normalize() from url_normalizer.py (injected for testability).
     engine_queue   : Crawl engine BFS queue — URLs are returned as NavElements
                      for crawl_engine to enqueue; not written to directly here.
+    visited_routes : Routes already crawled (passed to LLM + checked after navigation)
+    queued_routes  : Routes queued but not yet crawled (passed to LLM + checked after navigation)
 
     Returns
     -------
@@ -1232,8 +1363,13 @@ async def extract(
     content_triggers: list[ContentTrigger] = []
     # Tracks canonical routes already added to result_list.
     seen_canonical_results: set[str] = set()
+    visited_routes = visited_routes or set()
+    queued_routes = queued_routes or set()
 
     logger.info("[NAV_EXTRACTOR] Starting extraction on %s", base_url)
+
+    clicked_labels: set[str] = set()
+    overlay_stack: list[OverlayLevel] = []
 
     try:
         # ── Seed base level ───────────────────────────────────────────────────
@@ -1245,6 +1381,8 @@ async def extract(
             already_pending       = set(),
             collector             = collector,
             purpose               = "base_page",
+            visited_routes        = visited_routes,  
+            queued_routes         = queued_routes,   
         )
 
         base_level = OverlayLevel(
@@ -1253,7 +1391,7 @@ async def extract(
             overlay_root_selector = "",
         )
         base_level.pending = deque(base_pending)
-        overlay_stack: list[OverlayLevel] = [base_level]
+        overlay_stack = [base_level]
 
         logger.info(
             "[NAV_EXTRACTOR] Base level seeded — %d candidates", len(base_pending)
@@ -1262,6 +1400,36 @@ async def extract(
         # ── Main processing loop ──────────────────────────────────────────────
         while overlay_stack:
             current = overlay_stack[-1]
+            
+            # Check for unexpected navigation (signaled by crawl_engine)
+            if unexpected_nav_signal and unexpected_nav_signal.get("url"):
+                nav_url = unexpected_nav_signal["url"]
+                if nav_url != base_url:
+                    logger.warning(
+                        "[NAV_EXTRACTOR] ⚠️  Unexpected navigation detected: %s → %s",
+                        base_url, nav_url
+                    )
+                    
+                    # Restore state - go back to base page and replay overlays
+                    logger.info(
+                        "[NAV_EXTRACTOR] Restoring state after unexpected navigation"
+                    )
+                    restored = await _restore_state(page, base_url, overlay_stack)
+                    
+                    # Clear the signal
+                    unexpected_nav_signal["url"] = None
+                    
+                    if not restored:
+                        logger.error(
+                            "[NAV_EXTRACTOR] State restore failed after unexpected navigation — aborting extraction"
+                        )
+                        break
+                    
+                    # Continue from where we left off
+                    logger.debug(
+                        "[NAV_EXTRACTOR] State restored successfully — continuing extraction"
+                    )
+                    continue
 
             # Level exhausted
             if not current.pending:
@@ -1294,8 +1462,42 @@ async def extract(
                 overlay_stack.pop()
                 continue
 
+            # Sampling mode: skip if we've already clicked 2+ with this label
+            descriptor = current.pending[0]  # Peek without popping
+            if _should_skip_sample(descriptor, clicked_labels, exhaustive_mode):
+                current.pending.popleft()  # Pop it
+                current.explored.add(descriptor.selector)
+                logger.debug(
+                    "[NAV_EXTRACTOR] Sampling mode: skipping '%s' (2+ similar already clicked)",
+                    descriptor.label
+                )
+                continue
+
+            # Pop and process normally
             descriptor = current.pending.popleft()
             current.explored.add(descriptor.selector)
+            current.explored_labels.add(descriptor.label)
+
+            # Check for unexpected navigation before doing any work on this descriptor
+            if unexpected_nav_signal and unexpected_nav_signal.get("url"):
+                nav_url = unexpected_nav_signal["url"]
+                if nav_url != base_url:
+                    logger.warning(
+                        "[NAV_EXTRACTOR] ⚠️  Unexpected navigation detected mid-loop: %s → %s — restoring",
+                        base_url, nav_url,
+                    )
+                    unexpected_nav_signal["url"] = None
+                    restored = await _restore_state(page, base_url, overlay_stack)
+                    if not restored:
+                        logger.error(
+                            "[NAV_EXTRACTOR] State restore failed mid-loop — aborting extraction"
+                        )
+                        break
+                    # Put the descriptor back — we haven't processed it yet
+                    current.pending.appendleft(descriptor)
+                    current.explored.discard(descriptor.selector)
+                    current.explored_labels.discard(descriptor.label)
+                    continue
 
             # ── nav_link / external_link: harvest href, no click needed ───────
             # If href is known: add to results immediately — crawl_engine queues it.
@@ -1361,6 +1563,9 @@ async def extract(
                 )
                 continue
 
+            # Record that we clicked this label (for sampling)
+            clicked_labels.add(descriptor.label)
+
             click_result = await _classify_click_result(page, pre_snap)
 
             logger.debug(
@@ -1371,10 +1576,29 @@ async def extract(
             # ── NAVIGATED ─────────────────────────────────────────────────────
             if click_result == ClickResult.NAVIGATED:
                 new_url = page.url
+                if unexpected_nav_signal:
+                    unexpected_nav_signal["url"] = None
                 try:
                     canonical = normalize(new_url)
                 except ValueError:
                     canonical = new_url
+
+                # NEW: Skip if globally known (visited or queued)
+                if canonical and (canonical in visited_routes or canonical in queued_routes):
+                    logger.debug(
+                        "[NAV_EXTRACTOR] Skipping globally known route: %s "
+                        "(visited=%s, queued=%s)",
+                        canonical,
+                        canonical in visited_routes,
+                        canonical in queued_routes,
+                    )
+                    restored = await _restore_state(page, base_url, overlay_stack)
+                    if not restored:
+                        logger.error(
+                            "[NAV_EXTRACTOR] State restore failed — stopping extraction"
+                        )
+                        break
+                    continue
 
                 # Skip if we've already recorded this canonical route.
                 # This prevents repeated table row clicks (e.g. multiple rows
@@ -1441,6 +1665,8 @@ async def extract(
                     already_pending       = set(),
                     collector             = collector,
                     purpose               = f"overlay:{descriptor.label}",
+                    visited_routes        = visited_routes,  
+                    queued_routes         = queued_routes,   
                 )
                 new_level = OverlayLevel(
                     trigger_selector      = descriptor.selector,
@@ -1476,8 +1702,11 @@ async def extract(
                     depth                 = descriptor.depth,
                     already_explored      = current.explored,
                     already_pending       = pending_selectors,
+                    already_explored_labels = current.explored_labels,
                     collector             = collector,
                     purpose               = f"dom_expanded:{descriptor.label}",
+                    visited_routes        = visited_routes,  
+                    queued_routes         = queued_routes,   
                 )
                 # Prepend — newly revealed items are processed immediately
                 current.pending.extendleft(reversed(new_elements))
@@ -1503,6 +1732,27 @@ async def extract(
                     descriptor.label,
                 )
 
+            # ── Purge repeated labels after inconsequential clicks ────────
+            # Safe to purge after CONTENT_CHANGED or NOTHING — these clicks
+            # revealed nothing new. DOM_EXPANDED and OVERLAY_OPENED are excluded
+            # because new content may contain legitimately different elements
+            # that share a label with the clicked one.
+            if click_result in (ClickResult.CONTENT_CHANGED, ClickResult.NOTHING):
+                before_count = len(current.pending)
+                current.pending = deque(
+                    el for el in current.pending
+                    if el.label not in current.explored_labels
+                )
+                after_count = len(current.pending)
+                purged = before_count - after_count
+                if purged > 0:
+                    logger.debug(
+                        "[NAV_EXTRACTOR] Purged %d queued element(s) with label '%s' after %s",
+                        purged,
+                        descriptor.label,
+                        click_result.value,
+                    )
+
             # ── NOTHING ───────────────────────────────────────────────────────
             # No observable change — continue silently
 
@@ -1511,17 +1761,30 @@ async def extract(
             "[NAV_EXTRACTOR] Unhandled error on %s: %s", base_url, exc
         )
 
+    # NEW: Clean up - close all overlays before returning
+    # This prevents modals from blocking subsequent navigation in crawl_engine
+    while len(overlay_stack) > 1:
+        level = overlay_stack[-1]
+        logger.debug(
+            "[NAV_EXTRACTOR] Cleanup: closing overlay '%s' before returning",
+            level.trigger_label
+        )
+        await _close_overlay(page, level.overlay_root_selector, level.close_trigger)
+        overlay_stack.pop()
+
     result = _deduplicate(result_list)
 
+    mode_str = "exhaustive" if exhaustive_mode else "sampling"
     logger.info(
-        "[NAV_EXTRACTOR] Extraction complete on %s — "
+        "[NAV_EXTRACTOR] Extraction complete on %s (mode: %s) — "
         "%d elements (%d nav_link, %d expandable, %d external) | "
-        "%d content_triggers",
-        base_url, len(result),
+        "%d content_triggers | %d labels clicked",
+        base_url, mode_str, len(result),
         sum(1 for e in result if e.element_type == "nav_link"),
         sum(1 for e in result if e.element_type == "expandable"),
         sum(1 for e in result if e.element_type == "external_link"),
         len(content_triggers),
+        len(clicked_labels),
     )
 
     return ExtractionResult(
