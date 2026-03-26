@@ -105,7 +105,14 @@ Each item must have exactly these keys:
   "classification" : one of "nav_link" | "expandable" | "action" | "dismiss" | "external_link"
   "selector"       : CSS selector string that uniquely identifies this element
   "nav_path_hint"  : short context string, e.g. "sidebar", "modal", "table_row", "page"
-  "reasoning"      : one sentence format: "Classified as X because [signal used] — not Y because [reason ruled out]"
+  "reasoning"      : max 10 words, e.g. "Sidebar nav item, no href"
+
+CRITICAL OUTPUT RULES — follow exactly:
+1. Evaluate EVERY element in the input list without exception — never skip any.
+2. Include in your JSON response ONLY elements classified as nav_link, expandable, dismiss, or external_link.
+3. Omit elements classified as "action" from the JSON response entirely.
+4. Keep "reasoning" field to 10 words maximum. Never quote HTML or DOM content in reasoning.
+5. "selector" field is MANDATORY — never empty, never null. Every included element MUST have a valid CSS selector string.
 
 ━━━ CLASSIFICATION RULES ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -184,6 +191,7 @@ Each item must have exactly these keys:
                 • User avatar / profile elements (e.g. div with aria-label matching a person's name)
                 • Any sidebar/menu item whose label matches an ALREADY DISCOVERED ROUTE (see nav_link rules)
                 • Duplicate table rows (all except the first row with a given label)
+                • "Go back", "Back", "← Back to X" buttons — always action. They navigate to already-visited routes and trigger expensive state restores.
 
 - dismiss       Closes/dismisses the current overlay.
                 Valid ONLY inside a modal or drawer context.
@@ -229,7 +237,9 @@ Use the FIRST rule that applies:
      [aria-label="Voice Settings"] button[aria-label="Toggle details"]
      [aria-label="Route Settings"] button[aria-label="Toggle details"]
    NEVER use :nth-of-type() or :nth-child() — these break when DOM structure changes.
-   NEVER use CSS-in-JS hash classes like [class*="css-0"] — these change on rebuild.\
+   NEVER use CSS-in-JS hash classes like [class*="css-0"] — these change on rebuild.
+   NEVER use :has-text() for buttons that contain nested descriptions or subtitles —
+   the selector will match the wrong element. Use aria-label or rule 1 instead.\
 """
 
 def _ancestor_context(el: ElementData) -> str:

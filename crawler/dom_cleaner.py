@@ -202,480 +202,6 @@ async def _scroll_page(page: Page, root_selector: str) -> None:
     await page.wait_for_timeout(SCROLL_WAIT_MS)
 
 
-# ── Core JS extraction ────────────────────────────────────────────────────────
-#
-# Runs entirely inside the browser. One evaluate() call = one round trip.
-# Returns an array of plain objects — no DOM handles, no Playwright types.
-#
-# Structure:
-#   1. Scope to root container (or full body)
-#   2. Collect candidates in three layers (native → ARIA → clickable divs)
-#   3. Deduplicate by WeakSet node identity
-#   4. Filter for visibility
-#   5. Sort top-to-bottom by viewport position
-#   6. Walk ancestors to find first structurally meaningful one
-#   7. Extract label, own classes, and all relevant attributes
-#   8. Return up to MAX_ELEMENTS plain objects
-
-# _EXTRACTION_JS = """
-# (args) => {
-#     const { rootSelector, maxElements, labelMax, ancestorClsMax } = args;
-
-#     const generateSelector = (el) => {
-#         const tag = el.tagName.toLowerCase();
-        
-#         // 1. aria-label (most stable)
-#         const ariaLabel = el.getAttribute('aria-label');
-#         if (ariaLabel && ariaLabel.trim()) {
-#             const normalized = ariaLabel
-#                 .replace(/^(Expand|Collapse|Show|Hide|Open|Close)$/i, 'Toggle')
-#                 .replace(/^(Expand|Collapse) All$/i, 'Toggle All');
-
-#             const escaped = normalized.replace(/"/g, '\\\\"');
-#             // Check if unique
-#             try {
-#                 const matches = document.querySelectorAll(`[aria-label="${escaped}"]`);
-#                 if (matches.length === 1) {
-#                     return `[aria-label="${escaped}"]`;
-#                 }
-#                 // Not unique - might need scoping, but return it anyway
-#                 // nav_extractor will scope it to overlay_root_selector if needed
-#                 return `${tag}[aria-label="${escaped}"]`;
-#             } catch (e) {
-#                 // Selector invalid, fall through
-#             }
-#         }
-        
-#         // 2. data-testid
-#         const testid = el.getAttribute('data-testid');
-#         if (testid && testid.trim()) {
-#             return `[data-testid="${testid}"]`;
-#         }
-        
-#         // 3. href (for links)
-#         if (tag === 'a') {
-#             const href = el.getAttribute('href');
-#             if (href && href !== '#' && href !== '' && !href.includes('javascript:')) {
-#                 // Truncate long hrefs
-#                 const shortHref = href.length > 60 ? href.slice(0, 60) : href;
-#                 return `a[href="${shortHref}"]`;
-#             }
-#         }
-        
-#         // 4. role + text
-#         const role = el.getAttribute('role');
-#         if (role && role.trim()) {
-#             const clone = el.cloneNode(true);
-#             clone.querySelectorAll('svg').forEach(s => s.remove());
-#             const text = (clone.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-#             if (text) {
-#                 const escapedText = text.replace(/"/g, '\\\\"');
-#                 return `[role="${role}"]:has-text("${escapedText}")`;
-#             }
-#         }
-        
-#         // 5. tag + text (if label exists)
-#         const clone = el.cloneNode(true);
-#         clone.querySelectorAll('svg').forEach(s => s.remove());
-#         const text = (clone.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-#         if (text) {
-#             const escapedText = text.replace(/"/g, '\\\\"');
-#             return `${tag}:has-text("${escapedText}")`;
-#         }
-        
-#         // 6. Fallback: nth-child
-#         const parent = el.parentElement;
-#         if (parent) {
-#             const index = Array.from(parent.children).indexOf(el) + 1;
-#             const parentTag = parent.tagName.toLowerCase();
-#             return `${parentTag} > ${tag}:nth-child(${index})`;
-#         }
-        
-#         // Last resort
-#         return tag;
-#     };
-
-#     // ── 1. Scope ─────────────────────────────────────────────────────────────
-
-#     const root = rootSelector
-#         ? (document.querySelector(rootSelector)
-#         : document.body;
-#     if (!root) return [];
-
-#     // ── 2. Candidate collection — three layers ────────────────────────────────
-
-#     const seen       = new WeakSet();
-#     const candidates = [];
-
-#     const add = el => {
-#         if (!el || seen.has(el)) return;
-#         seen.add(el);
-#         candidates.push(el);
-#     };
-
-#     // Layer 1: native interactive elements — always included
-#     root.querySelectorAll('button, a[href], input, select, textarea')
-#         .forEach(add);
-
-#     // Layer 2: ARIA-enhanced elements — always included
-#     root.querySelectorAll([
-#         '[role="button"]',
-#         '[role="menuitem"]',
-#         '[role="tab"]',
-#         '[role="option"]',
-#         '[role="treeitem"]',
-#         '[aria-label]',
-#         '[aria-haspopup]',
-#     ].join(', ')).forEach(add);
-
-#     // Layer 3a: framework-rendered clickable divs/spans/p/li
-#     // Leaf-node rule: skip any element that has non-SVG children.
-#     // Skip elements inside <tr> — the row is the clickable unit (Layer 3b).
-#     // Skip elements inside <button> or <a> — those are already collected
-#     // by Layer 1 as native interactive elements. Collecting their inner
-#     // <p>/<span> children separately causes duplicate labels and wrong
-#     // selectors being stored in click_paths.
-#     root.querySelectorAll('div, span, p, li, h1, h2, h3, h4').forEach(el => {
-#         // Skip cells/leaves inside a table row
-#         if (el.closest('tr')) return;
-
-#         // Skip text nodes inside native interactive elements (button, a)
-#         // These are already captured as the parent element in Layer 1.
-#         if (el.closest('button, a')) return;
-
-#         // Leaf-node guard: skip containers with non-SVG child elements
-#         if (el.querySelector(':scope > *:not(svg)')) return;
-
-#         const s          = window.getComputedStyle(el);
-#         const parentEl   = el.parentElement;
-#         const parentCursor = parentEl
-#             ? window.getComputedStyle(parentEl).cursor
-#             : 'auto';
-
-#         if (
-#             typeof el.onclick === 'function'         ||
-#             el.getAttribute('onclick')   !== null    ||
-#             el.getAttribute('tabindex')  !== null    ||
-#             s.cursor      === 'pointer'              ||
-#             parentCursor  === 'pointer'   // leaf inside a clickable parent
-#         ) {
-#             add(el);
-#         }
-#     });
-
-#     // Layer 3b: clickable table rows (<tr> with cursor:pointer or onclick).
-#     // Leaf-node rule does NOT apply here — <tr> contains <td> children by
-#     // design and IS the clickable unit, not a layout container.
-#     root.querySelectorAll('tr').forEach(el => {
-#         const s = window.getComputedStyle(el);
-#         if (
-#             typeof el.onclick === 'function'      ||
-#             el.getAttribute('onclick') !== null   ||
-#             s.cursor === 'pointer'
-#         ) {
-#             add(el);
-#         }
-#     });
-
-
-#     // ── 3. Visibility filter ──────────────────────────────────────────────────
-#     // Exclude elements that are not actually rendered and visible.
-
-#     const visible = candidates.filter(el => {
-#         const r = el.getBoundingClientRect();
-#         const s = window.getComputedStyle(el);
-#         return (
-#             r.width  > 0               &&
-#             r.height > 0               &&
-#             s.display    !== 'none'    &&
-#             s.visibility !== 'hidden'  &&
-#             s.opacity    !== '0'       &&
-#             el.offsetParent !== null
-#         );
-#     });
-
-
-#     // ── 4. Sort by viewport position (top-to-bottom, left-to-right) ───────────
-#     // Ensures overlays/modals (which render at top of stack) come first.
-#     // When z-index stacking makes rect.top equal, left-to-right is tiebreaker.
-
-#     visible.sort((a, b) => {
-#         const ra = a.getBoundingClientRect();
-#         const rb = b.getBoundingClientRect();
-#         return (ra.top - rb.top) || (ra.left - rb.left);
-#     });
-
-
-#     // ── 5. Ancestor walk ──────────────────────────────────────────────────────
-#     // Collect ALL structural ancestors up to body — not just the first.
-#     // Returning the full list lets _ancestor_context apply ARIA-based priority:
-#     //   role=dialog beats <table> beats <nav>, regardless of which is nearer.
-#     // This correctly identifies a <tr> inside a <dialog> as modal context,
-#     // not table context — without any framework-specific logic.
-
-#     const STRUCTURAL_TAGS = new Set([
-#         'nav', 'header', 'aside', 'table', 'tbody', 'tr', 'td', 'th',
-#         'dialog', 'section', 'form', 'footer', 'main',
-#     ]);
-
-#     const MEANINGFUL_ROLES = new Set([
-#         'navigation', 'dialog', 'alertdialog', 'grid', 'row',
-#         'toolbar', 'menu', 'menubar', 'listbox', 'tree', 'treegrid',
-#         'banner', 'complementary', 'contentinfo', 'region',
-#     ]);
-
-#     // Class hints — only words that carry unambiguous semantic meaning.
-#     // Deliberately NOT including short/hash-like patterns (css-0 etc).
-#     // These are only used as last resort when ARIA and structural tags give nothing.
-#     const CLASS_HINTS = [
-#         'sidebar', 'drawer', 'toolbar', 'modal', 'dialog',
-#         'flyout', 'popover', 'dropdown', 'overlay',
-#     ];
-
-#     const findAncestors = el => {
-#         const results = [];
-#         let node = el.parentElement;
-#         while (node && node !== document.body) {
-#             const tag  = node.tagName.toLowerCase();
-#             const role = (node.getAttribute('role') || '').toLowerCase();
-#             const cls  = (node.className  || '').toLowerCase();
-
-#             if (
-#                 STRUCTURAL_TAGS.has(tag)             ||
-#                 (role && MEANINGFUL_ROLES.has(role))  ||
-#                 CLASS_HINTS.some(h => cls.includes(h))
-#             ) {
-#                 results.push({
-#                     tag:       tag,
-#                     role:      node.getAttribute('role') || null,
-#                     cls:       (node.className || '').slice(0, ancestorClsMax),
-#                     ariaLabel: node.getAttribute('aria-label') || null,
-#                 });
-#             }
-#             node = node.parentElement;
-#         }
-#         return results;  // nearest first
-#     };
-
-
-#     // ── 6. Label extraction ───────────────────────────────────────────────────
-#     // Priority: aria-label → title → first direct text → full innerText → placeholder → value
-#     //
-#     // "First direct text" step: for buttons/divs that contain a heading <p> or
-#     // <span> alongside a description paragraph, we want just the heading, not
-#     // the full concatenated innerText. Example:
-#     //   <button><p>Website Demo Agent</p><p>Create an agent to...</p></button>
-#     // Full innerText = "Website Demo AgentCreate an agent to..." (noisy, truncated)
-#     // First direct child text = "Website Demo Agent" (clean, precise)
-
-#     const getLabel = el => {
-#         // 1. aria-label — always most reliable
-#         const ariaLabel = (el.getAttribute('aria-label') || '').trim();
-#         if (ariaLabel) return ariaLabel.slice(0, labelMax);
-
-#         // 2. title
-#         const title = (el.title || '').trim();
-#         if (title) return title.slice(0, labelMax);
-
-#         // 3. First short text label anywhere in the element's subtree.
-#         //    Uses querySelector to find the first <p>, <span>, or heading
-#         //    whose text is ≤40 chars — that's the title, not a description.
-#         //    Works regardless of wrapper depth:
-#         //      button → div.chakra-stack → div.wrapper → p  (2 levels deep)
-#         //      button → span (1 level deep)
-#         //    Skips elements whose text is too long (descriptions, body copy).
-#         const TEXT_TAGS = 'p, span, h1, h2, h3, h4, h5, h6';
-#         const labelEl = el.querySelector(TEXT_TAGS);
-#         if (labelEl) {
-#             const clone = labelEl.cloneNode(true);
-#             clone.querySelectorAll('svg').forEach(s => s.remove());
-#             const t = (clone.innerText || '').replace(/\\s+/g, ' ').trim();
-#             if (t.length > 0 && t.length <= 40) return t.slice(0, labelMax);
-#         }
-
-#         // 4. Full innerText — SVG children stripped
-#         const clone = el.cloneNode(true);
-#         clone.querySelectorAll('svg').forEach(svg => svg.remove());
-#         const text = (clone.innerText || '').replace(/\\s+/g, ' ').trim();
-#         if (text) return text.slice(0, labelMax);
-
-#         // 5. placeholder (inputs)
-#         const ph = (el.getAttribute('placeholder') || '').trim();
-#         if (ph) return ph.slice(0, labelMax);
-
-#         // 6. value (inputs with no placeholder)
-#         const val = (el.value || '').trim();
-#         if (val) return val.slice(0, labelMax);
-
-#         return null;
-#     };
-
-
-#     // ── 7. Own classes ────────────────────────────────────────────────────────
-#     // Returned so llm_classifier can generate class-scoped selectors like:
-#     //   [class*="css-979g66"]:has-text("Agents")
-#     // Up to 5 classes, non-empty only.
-
-#     const getOwnClasses = el =>
-#         [...(el.classList || [])].filter(c => c.length > 0).slice(0, 5);
-
-
-#     // ── 8. Sibling labels ─────────────────────────────────────────────────────
-#     // Labels of direct siblings in the same parent container (max 5).
-#     // Gives the LLM grouping context: seeing ["Train Agents", "Configuration",
-#     // "Demo History"] as siblings of "Agents" immediately signals a sidebar nav.
-#     // Omit long or multiline sibling text — those are data rows, not nav groups.
-
-#     const getSiblingLabels = (el) => {
-#         const parent = el.parentElement;
-#         if (!parent || parent === document.body) return [];
-#         const labels = [];
-#         for (const child of parent.children) {
-#             if (child === el) continue;
-#             const lbl = getLabel(child);
-#             if (lbl && !lbl.includes('\\n') && lbl.length <= 30) {
-#                 labels.push(lbl);
-#             }
-#             if (labels.length >= 5) break;
-#         }
-#         return labels;
-#     };
-
-
-#     // ── 9. Container label ────────────────────────────────────────────────────
-#     // The human-readable heading of the nearest meaningful ancestor container.
-#     // Examples:
-#     //   A <tr> inside a "Select a voice" dialog → "Select a voice"
-#     //   A button inside a "Voice Settings" section → "Voice Settings"
-#     //
-#     // How we find it:
-#     //   1. aria-label on the container (most reliable)
-#     //   2. aria-labelledby → text of the referenced element
-#     //   3. First <h1-h6> or role=heading child of the container
-#     //   4. First short text child of the container (≤ 40 chars)
-#     //
-#     // This gives the LLM semantic purpose of the context — "Select a voice"
-#     // immediately signals that these rows are voice options, not nav links.
-
-#     const getContainerLabel = (el) => {
-#         let node = el.parentElement;
-#         while (node && node !== document.body) {
-#             const tag  = node.tagName.toLowerCase();
-#             const role = (node.getAttribute('role') || '').toLowerCase();
-#             const cls  = (node.className || '').toLowerCase();
-
-#             const isStructural = (
-#                 STRUCTURAL_TAGS.has(tag)              ||
-#                 (role && MEANINGFUL_ROLES.has(role))   ||
-#                 CLASS_HINTS.some(h => cls.includes(h))
-#             );
-
-#             if (isStructural) {
-#                 // 1. aria-label on the container itself
-#                 const ariaLbl = (node.getAttribute('aria-label') || '').trim();
-#                 if (ariaLbl && ariaLbl.length <= 50) return ariaLbl;
-
-#                 // 2. aria-labelledby → text of the referenced element
-#                 const labelledBy = node.getAttribute('aria-labelledby');
-#                 if (labelledBy) {
-#                     const ref = document.getElementById(labelledBy);
-#                     if (ref) {
-#                         const refText = (ref.innerText || '').replace(/\\s+/g, ' ').trim();
-#                         if (refText && refText.length <= 50) return refText;
-#                     }
-#                 }
-
-#                 // 3. First heading child
-#                 const heading = node.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]');
-#                 if (heading) {
-#                     const hText = (heading.innerText || '').replace(/\\s+/g, ' ').trim();
-#                     if (hText && hText.length <= 50) return hText;
-#                 }
-
-#                 // 4. First short direct text child (likely a section title)
-#                 for (const child of node.children) {
-#                     const childTag = child.tagName.toLowerCase();
-#                     if (!['p', 'span', 'div', 'label'].includes(childTag)) continue;
-#                     const childClone = child.cloneNode(true);
-#                     childClone.querySelectorAll('svg, button, input').forEach(e => e.remove());
-#                     const t = (childClone.innerText || '').replace(/\\s+/g, ' ').trim();
-#                     if (t && t.length > 0 && t.length <= 40 && !t.includes('\\n'))
-#                         return t;
-#                 }
-#             }
-#             node = node.parentElement;
-#         }
-#         return null;
-#     };
-
-
-#     // ── 8. Build and return result array ──────────────────────────────────────
-
-#     const result = [];
-
-#     for (const el of visible) {
-#         if (result.length >= maxElements) break;
-
-#         const label = getLabel(el);
-#         if (!label) continue;           // exclude elements with no label
-
-#         const tag = el.tagName.toLowerCase();
-#         const r   = el.getBoundingClientRect();
-
-#         // For <tr> elements, the full innerText concatenates all cells.
-#         // Use the first non-empty <td> or <th> text as the label instead —
-#         // that's the primary identifier (e.g. an agent name, a voice name).
-#         if (tag === 'tr') {
-#             const firstCell = el.querySelector('td, th');
-#             if (firstCell) {
-#                 const cellClone = firstCell.cloneNode(true);
-#                 cellClone.querySelectorAll('svg').forEach(s => s.remove());
-#                 const cellText = (cellClone.innerText || '')
-#                     .replace(/\\s+/g, ' ').trim();
-#                 if (cellText) {
-#                     result.push({
-#                         label:          cellText.slice(0, labelMax),
-#                         tag:            tag,
-#                         role:           el.getAttribute('role')        || null,
-#                         ariaLabel:      el.getAttribute('aria-label')  || null,
-#                         href:           el.getAttribute('href')        || null,
-#                         placeholder:    el.getAttribute('placeholder') || null,
-#                         inTable:        !!el.closest('td, th'),
-#                         isInput:        false,
-#                         rectTop:        r.top,
-#                         ownClasses:     getOwnClasses(el),
-#                         siblingLabels:  getSiblingLabels(el),
-#                         containerLabel: getContainerLabel(el),
-#                         ancestors:      findAncestors(el),
-#                         selector:       generateSelector(el),
-#                     });
-#                     continue;
-#                 }
-#             }
-#         }
-
-#         result.push({
-#             label:          label,
-#             tag:            tag,
-#             role:           el.getAttribute('role')        || null,
-#             ariaLabel:      el.getAttribute('aria-label')  || null,
-#             href:           el.getAttribute('href')        || null,
-#             placeholder:    el.getAttribute('placeholder') || null,
-#             inTable:        !!el.closest('td, th'),
-#             isInput:        ['input', 'select', 'textarea'].includes(tag),
-#             rectTop:        r.top,
-#             ownClasses:     getOwnClasses(el),
-#             siblingLabels:  getSiblingLabels(el),
-#             containerLabel: getContainerLabel(el),
-#             ancestors:      findAncestors(el),
-#             selector:       generateSelector(el),
-#         });
-#     }
-
-#     return result;
-# }
-# """
-
 _EXTRACTION_JS = """
 (args) => {
     const { rootSelector, maxElements, labelMax, ancestorClsMax } = args;
@@ -723,7 +249,7 @@ _EXTRACTION_JS = """
 
 
     // ── Selector generator ────────────────────────────────────────────────────
-    const generateSelector = (el) => {
+    const generateSelector = (el, hint = null) => {
         const tag = el.tagName.toLowerCase();
 
         // 1. aria-label — scoped uniqueness, proper attribute escaping
@@ -789,34 +315,40 @@ _EXTRACTION_JS = """
             }
         }
 
-        // 5. tag + text — validate uniqueness within scope
+        // 5. tag + text — try hint label first, then full textContent
+        const labelToTry = hint ? hint.slice(0, 40) : null;
         const clone5 = el.cloneNode(true);
         clone5.querySelectorAll('svg').forEach(s => s.remove());
-        const text5 = normalizeText(clone5.textContent || '').slice(0, 40);
-        if (text5) {
+        const fullText = normalizeText(clone5.textContent || '').slice(0, 40);
+
+        for (const candidate of [labelToTry, fullText].filter(Boolean)) {
+            if (!candidate) continue;
             const tagMatches = [...scopedQueryAll(tag)];
-            const exactMatches = tagMatches.filter(e =>
-                normalizeText(e.textContent || '') === text5
-            );
+            const exactMatches = tagMatches.filter(e => {
+                const eText = normalizeText(e.textContent || '');
+                return candidate === labelToTry
+                    ? eText.startsWith(candidate)   // hint: startsWith is fine
+                    : eText === candidate;           // fullText: strict equality
+            });
             if (exactMatches.length === 1) {
-                return `${tag}:has-text("${escapeText(text5)}")`;
+                return `${tag}:has-text("${escapeText(candidate)}")`;
             }
-            // ← Not unique by strict equality — scope to nearest stable ancestor
-            // For div especially, bare div:has-text() is dangerous — Playwright
-            // matches outermost ancestor div containing the text, not the specific one
-            let ancestor = el.parentElement;
-            while (ancestor && ancestor !== root) {
-                const anAria = ancestor.getAttribute('aria-label');
-                if (anAria) {
-                    return `[aria-label="${escapeAttr(anAria)}"] ${tag}:has-text("${escapeText(text5)}")`;
-                }
-                const anTestid = ancestor.getAttribute('data-testid');
-                if (anTestid) {
-                    return `[data-testid="${escapeAttr(anTestid)}"] ${tag}:has-text("${escapeText(text5)}")`;
-                }
-                ancestor = ancestor.parentElement;
+        }
+
+        // Not unique by either — scope to nearest stable ancestor
+        let ancestor = el.parentElement;
+        while (ancestor && ancestor !== root) {
+            const anAria = ancestor.getAttribute('aria-label');
+            if (anAria) {
+                const textToUse = labelToTry || fullText;
+                return `[aria-label="${escapeAttr(anAria)}"] ${tag}:has-text("${escapeText(textToUse)}")`;
             }
-            return `${tag}:has-text("${escapeText(text5)}")`;
+            const anTestid = ancestor.getAttribute('data-testid');
+            if (anTestid) {
+                const textToUse = labelToTry || fullText;
+                return `[data-testid="${escapeAttr(anTestid)}"] ${tag}:has-text("${escapeText(textToUse)}")`;
+            }
+            ancestor = ancestor.parentElement;
         }
 
         // 6. Ancestor-scoped fallback — never positional selectors
@@ -828,6 +360,9 @@ _EXTRACTION_JS = """
             if (nodeTestid) return `[data-testid="${escapeAttr(nodeTestid)}"] ${tag}`;
             node = node.parentElement;
         }
+
+        const textToUse = labelToTry || fullText;
+        if (textToUse) return `${tag}:has-text("${escapeText(textToUse)}")`;
 
         return tag;
     };
@@ -845,7 +380,7 @@ _EXTRACTION_JS = """
     };
 
     // Layer 1: native interactive elements — always included
-    root.querySelectorAll('button, a[href], input, select, textarea').forEach(add);
+    root.querySelectorAll('button, a[href], input, textarea').forEach(add);
 
     // Layer 2: ARIA-enhanced elements — always included
     root.querySelectorAll([
@@ -1181,7 +716,7 @@ _EXTRACTION_JS = """
                     siblingLabels:  getSiblingLabels(el),
                     containerLabel: getContainerLabel(el),
                     ancestors:      findAncestors(el),
-                    selector:       generateSelector(el),
+                    selector:       generateSelector(el, rowLabel),
                 });
                 continue;
             }
@@ -1201,7 +736,7 @@ _EXTRACTION_JS = """
             siblingLabels:  getSiblingLabels(el),
             containerLabel: getContainerLabel(el),
             ancestors:      findAncestors(el),
-            selector:       generateSelector(el),
+            selector:       generateSelector(el, label),
         });
     }
 

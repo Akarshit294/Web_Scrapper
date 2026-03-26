@@ -7,4 +7,7 @@ __pycache__/
 env/
 venv/
 
+# logs
+logs/
+
 uv.lock

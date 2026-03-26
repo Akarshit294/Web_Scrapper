@@ -20,17 +20,17 @@ logger = logging.getLogger(__name__)
 # ============================================
 
 SITES = {
-    "xebit": {
-        "site_url":  "https://xebit.ai",
-        "email":     "akarshit@ulai.in",
-        "password":  "123456",
-    },
-
-    # "another_site": {
-    #     "site_url":  "https://example.com",
-    #     "email":     "me@example.com",
-    #     "password":  "pass123",
+    # "xebit": {
+    #     "site_url":  "https://xebit.ai",
+    #     "email":     "akarshit@ulai.in",
+    #     "password":  "123456",
     # },
+
+    "orange": {
+        "site_url":  "https://opensource-demo.orangehrmlive.com",
+        "email":     "Admin",
+        "password":  "admin123",
+    },
 }
 
 # ============================================
